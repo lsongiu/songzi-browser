@@ -65,6 +65,7 @@
   <string name="exit">Wyjdź</string>
   <string name="find_in_apps_store">Znajdź w sklepie z aplikacjami</string>
   <string name="close_application">Zamknij aplikację</string>
+  <string name="exit_confirmation_message">Czy na pewno chcesz zamknąć aplikację?</string>
   <string name="close_tab">Zamknij kartę</string>
   <string name="navigate_forward">Dalej</string>
   <string name="toggle_keep_screen_on">Nie wyłączaj ekranu</string>

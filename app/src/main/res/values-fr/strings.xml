@@ -65,6 +65,7 @@
     <string name="exit">Quitter</string>
     <string name="find_in_apps_store">Rechercher dans la boutique d’applications</string>
     <string name="close_application">Fermer l’application</string>
+    <string name="exit_confirmation_message">Voulez-vous vraiment fermer l’application ?</string>
     <string name="close_tab">Fermer l’onglet</string>
     <string name="navigate_forward">Page suivante</string>
     <string name="toggle_keep_screen_on">Garder l’écran allumé</string>

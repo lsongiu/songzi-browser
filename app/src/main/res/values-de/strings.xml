@@ -63,6 +63,7 @@
   <string name="exit">Beenden</string>
   <string name="find_in_apps_store">Im App-Store suchen</string>
   <string name="close_application">App schließen</string>
+  <string name="exit_confirmation_message">Möchten Sie die App wirklich schließen?</string>
   <string name="close_tab">Tab schließen</string>
   <string name="navigate_forward">Vorwärts</string>
   <string name="theme">Design</string>

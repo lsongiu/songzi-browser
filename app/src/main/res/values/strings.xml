@@ -387,6 +387,7 @@
     <string name="exit">Exit</string>
     <string name="find_in_apps_store">Find in app store</string>
     <string name="close_application">Close app</string>
+    <string name="exit_confirmation_message">Are you sure you want to close the app?</string>
     <string name="close_tab">Close tab</string>
     <string name="navigate_forward">Navigate forward</string>
     <string name="toggle_keep_screen_on">Keep screen on</string>

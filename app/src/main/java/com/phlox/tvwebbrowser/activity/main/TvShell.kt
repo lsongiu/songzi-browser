@@ -98,6 +98,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
 
         /** How soon a second press of OK after the first one still makes a double press */
         private const val DOUBLE_OK_MS = 400L
+
     }
 
     private val activity = host.activity
@@ -1407,17 +1408,40 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         }
     }
 
-    private fun toggleMenu() {
-        if (vb.rlActionBar.isInvisible) {
-            showMenuOverlay()
-        } else {
-            hideMenuOverlay()
+    private var exitConfirmDialog: AlertDialog? = null
+
+    /** Lowest priority: Back on the remote opens the bar, or asks to close the app while the bar is shown */
+    private val menuBackCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            if (vb.rlActionBar.isVisible) {
+                showExitConfirmation()
+            } else {
+                showMenuOverlay()
+            }
         }
     }
 
-    /** Lowest priority: Back on the remote opens and closes the bar */
-    private val menuBackCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() = toggleMenu()
+    /** Asks whether to close the app; Cancel, including Back on the dialog, closes the bar back to the page */
+    private fun showExitConfirmation() {
+        if (exitConfirmDialog?.isShowing == true) return
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.close_application)
+            .setMessage(R.string.exit_confirmation_message)
+            .setPositiveButton(R.string.exit) { _, _ ->
+                exitConfirmDialog = null
+                host.closeWindow()
+            }
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                exitConfirmDialog = null
+                hideMenuOverlay()
+            }
+            .setOnCancelListener {
+                exitConfirmDialog = null
+                hideMenuOverlay()
+            }
+            .show()
+        exitConfirmDialog = dialog
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
     }
 
     /** Highest priority: leaves the direct navigation mode (back to the cursor) or the grab mode of

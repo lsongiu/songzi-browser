@@ -65,6 +65,7 @@
     <string name="exit">Ukončit</string>
     <string name="find_in_apps_store">Hledat v obchodě s aplikacemi</string>
     <string name="close_application">Zavřít aplikaci</string>
+    <string name="exit_confirmation_message">Opravdu chcete zavřít aplikaci?</string>
     <string name="close_tab">Zavřít kartu</string>
     <string name="navigate_forward">Vpřed</string>
     <string name="toggle_keep_screen_on">Nechat obrazovku zapnutou</string>

@@ -62,6 +62,7 @@
   <string name="exit">خروج</string>
   <string name="find_in_apps_store">جستجو در فروشگاه برنامه‌ها</string>
   <string name="close_application">بستن برنامه</string>
+  <string name="exit_confirmation_message">آیا مطمئن هستید که می‌خواهید برنامه را ببندید؟</string>
   <string name="close_tab">بستن برگه</string>
   <string name="navigate_forward">جلو</string>
   <string name="web_browser_optimized_for_tvs">مرورگر وب بهینه‌شده برای تلویزیون</string>

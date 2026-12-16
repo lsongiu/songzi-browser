@@ -63,6 +63,7 @@
   <string name="exit">Thoát</string>
   <string name="find_in_apps_store">Tìm trong kho ứng dụng</string>
   <string name="close_application">Đóng ứng dụng</string>
+  <string name="exit_confirmation_message">Bạn có chắc muốn đóng ứng dụng không?</string>
   <string name="close_tab">Đóng tab</string>
   <string name="navigate_forward">Tiến tới</string>
   <string name="theme">Giao diện</string>

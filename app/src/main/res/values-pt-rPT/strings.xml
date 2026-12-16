@@ -65,6 +65,7 @@
     <string name="exit">Sair</string>
     <string name="find_in_apps_store">Procurar na loja de aplicações</string>
     <string name="close_application">Fechar aplicação</string>
+    <string name="exit_confirmation_message">Tem a certeza de que pretende fechar a aplicação?</string>
     <string name="close_tab">Fechar separador</string>
     <string name="navigate_forward">Avançar</string>
     <string name="toggle_keep_screen_on">Manter o ecrã ligado</string>

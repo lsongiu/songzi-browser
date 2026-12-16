@@ -65,6 +65,7 @@
     <string name="exit">Έξοδος</string>
     <string name="find_in_apps_store">Αναζήτηση στο κατάστημα εφαρμογών</string>
     <string name="close_application">Κλείσιμο εφαρμογής</string>
+    <string name="exit_confirmation_message">Θέλετε σίγουρα να κλείσετε την εφαρμογή;</string>
     <string name="close_tab">Κλείσιμο καρτέλας</string>
     <string name="navigate_forward">Εμπρός</string>
     <string name="toggle_keep_screen_on">Η οθόνη να παραμένει ενεργή</string>

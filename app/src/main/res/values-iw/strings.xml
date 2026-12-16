@@ -62,6 +62,7 @@
   <string name="exit">יציאה</string>
   <string name="find_in_apps_store">מצא בחנות האפליקציות</string>
   <string name="close_application">סגור אפליקציה</string>
+  <string name="exit_confirmation_message">האם אתה בטוח שברצונך לסגור את האפליקציה?</string>
   <string name="close_tab">סגור כרטיסייה</string>
   <string name="navigate_forward">קדימה</string>
   <string name="web_browser_optimized_for_tvs">דפדפן אינטרנט מותאם לטלוויזיות</string>

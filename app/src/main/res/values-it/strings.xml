@@ -65,6 +65,7 @@
   <string name="exit">Esci</string>
   <string name="find_in_apps_store">Cerca nello store</string>
   <string name="close_application">Chiudi app</string>
+  <string name="exit_confirmation_message">Vuoi davvero chiudere l’app?</string>
   <string name="close_tab">Chiudi scheda</string>
   <string name="navigate_forward">Avanti</string>
   <string name="toggle_keep_screen_on">Mantieni schermo acceso</string>

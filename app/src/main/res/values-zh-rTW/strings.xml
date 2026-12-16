@@ -65,6 +65,7 @@
     <string name="exit">結束</string>
     <string name="find_in_apps_store">在應用程式商店搜尋</string>
     <string name="close_application">關閉應用程式</string>
+    <string name="exit_confirmation_message">確定要關閉應用程式嗎？</string>
     <string name="close_tab">關閉分頁</string>
     <string name="navigate_forward">下一頁</string>
     <string name="toggle_keep_screen_on">保持螢幕開啟</string>

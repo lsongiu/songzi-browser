@@ -63,6 +63,7 @@
   <string name="exit">Вихід</string>
   <string name="find_in_apps_store">Знайти у магазині додатків</string>
   <string name="close_application">Закрити додаток</string>
+  <string name="exit_confirmation_message">Ви впевнені, що хочете закрити додаток?</string>
   <string name="close_tab">Закрити вкладку</string>
   <string name="navigate_forward">Вперед</string>
   <string name="theme">Тема</string>

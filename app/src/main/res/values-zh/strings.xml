@@ -63,6 +63,7 @@
   <string name="exit">退出</string>
   <string name="find_in_apps_store">在应用商店中查找</string>
   <string name="close_application">关闭应用</string>
+  <string name="exit_confirmation_message">确定要关闭应用吗？</string>
   <string name="close_tab">关闭标签页</string>
   <string name="navigate_forward">前进</string>
   <string name="theme">主题</string>

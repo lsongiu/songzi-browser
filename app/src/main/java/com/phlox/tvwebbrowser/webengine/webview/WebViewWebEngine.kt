@@ -342,22 +342,59 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
         }
     }
 
+    /**
+     * Taps the page's fullscreen or exit-fullscreen button when it has one, with a real touch so the page
+     * gets user activation for requestFullscreen(); [onUnhandled] runs when there is no such button.
+     * Returns true when the lookup was started.
+     */
+    fun tapPageFullscreenButton(onUnhandled: () -> Unit): Boolean {
+        val wv = webView ?: return false
+        wv.evaluateJavascript("(typeof tvBroFindFullscreenButton==='function') ? tvBroFindFullscreenButton() : null") { result ->
+            if (result != null && result != "null") {
+                try {
+                    val obj = JSONObject(result)
+                    if (obj.optBoolean("exited", false)) return@evaluateJavascript
+                    if (obj.optBoolean("found", false)) {
+                        val fx = obj.optDouble("fx", Double.NaN)
+                        val fy = obj.optDouble("fy", Double.NaN)
+                        if (!fx.isNaN() && !fy.isNaN() && fx in 0.0..1.0 && fy in 0.0..1.0) {
+                            dispatchTap(wv, (fx * wv.width).toFloat(), (fy * wv.height).toFloat())
+                            return@evaluateJavascript
+                        }
+                    }
+                } catch (e: JSONException) {
+                    // fall through to the unhandled path
+                }
+            }
+            onUnhandled()
+        }
+        return true
+    }
+
+    /** Dispatches a real tap at ([x], [y]) so the page handles it with user activation */
+    private fun dispatchTap(view: WebView, x: Float, y: Float) {
+        val t = SystemClock.uptimeMillis()
+        dispatchTouch(view, t, t, MotionEvent.ACTION_DOWN, x, y)
+        dispatchTouch(view, t, t + 40, MotionEvent.ACTION_UP, x, y)
+    }
+
+    private fun dispatchTouch(view: WebView, downTime: Long, eventTime: Long, action: Int, x: Float, y: Float) {
+        val event = MotionEvent.obtain(downTime, eventTime, action, x, y, 0)
+        try {
+            view.dispatchTouchEvent(event)
+        } finally {
+            event.recycle()
+        }
+    }
+
     /** Dispatches a real double tap (two quick taps) at ([x], [y]) so the page handles it with user activation */
     private fun dispatchDoubleTap(view: WebView, x: Float, y: Float) {
         val t0 = SystemClock.uptimeMillis()
-        fun tap(downTime: Long, eventTime: Long, action: Int) {
-            val event = MotionEvent.obtain(downTime, eventTime, action, x, y, 0)
-            try {
-                view.dispatchTouchEvent(event)
-            } finally {
-                event.recycle()
-            }
-        }
-        tap(t0, t0, MotionEvent.ACTION_DOWN)
-        tap(t0, t0 + 40, MotionEvent.ACTION_UP)
+        dispatchTouch(view, t0, t0, MotionEvent.ACTION_DOWN, x, y)
+        dispatchTouch(view, t0, t0 + 40, MotionEvent.ACTION_UP, x, y)
         val t1 = t0 + 120
-        tap(t1, t1, MotionEvent.ACTION_DOWN)
-        tap(t1, t1 + 40, MotionEvent.ACTION_UP)
+        dispatchTouch(view, t1, t1, MotionEvent.ACTION_DOWN, x, y)
+        dispatchTouch(view, t1, t1 + 40, MotionEvent.ACTION_UP, x, y)
     }
 
     override fun find(text: String) {

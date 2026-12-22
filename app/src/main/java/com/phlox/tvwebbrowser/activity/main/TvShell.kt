@@ -68,6 +68,7 @@ import com.phlox.tvwebbrowser.webengine.mediaPlayback
 import com.phlox.tvwebbrowser.webengine.MediaState
 import com.phlox.tvwebbrowser.webengine.PageVideosSupport
 import com.phlox.tvwebbrowser.webengine.MediaCommand
+import com.phlox.tvwebbrowser.webengine.webview.WebViewWebEngine
 import com.phlox.tvwebbrowser.activity.main.view.PlayerScreenView
 import com.phlox.tvwebbrowser.activity.main.view.PlayerPanelView
 import com.phlox.tvwebbrowser.player.PictureInPicturePlayback
@@ -869,8 +870,8 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
 
     /**
      * The second press of OK, when it comes soon after the first one: in the direct navigation mode
-     * it fullscreens the video of the page (or leaves the fullscreen view), where the D-pad alone
-     * would need the cursor over the button of the page. The first press goes to the page as usual.
+     * it taps the fullscreen or exit-fullscreen button of the page, else fullscreens the video of the
+     * page (or leaves the fullscreen view). The first press goes to the page as usual.
      */
     private fun handleDoubleOk(event: KeyEvent): Boolean {
         if (event.keyCode !in OK_KEYCODES) return false
@@ -893,10 +894,14 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
             //the fullscreen view of the page: Back to the page (a press of OK toggled the playback)
             engine.hideFullscreenView()
         } else {
-            //the video of the page fills the screen
-            val playback = engine.mediaPlayback ?: return false
-            if (playback.mediaState.value == null) return false
-            playback.toggleFullscreen()
+            val fallback = {
+                //the video of the page fills the screen
+                val playback = engine.mediaPlayback
+                if (playback != null && playback.mediaState.value != null) playback.toggleFullscreen()
+            }
+            //first try the page's own fullscreen / exit-fullscreen button (the one of the player, like iQiyi)
+            val wvEngine = engine as? WebViewWebEngine
+            if (wvEngine == null || !wvEngine.tapPageFullscreenButton(fallback)) fallback()
         }
         swallowedOkKeys.add(event.keyCode)
         lastOkPressAt = 0
@@ -1404,8 +1409,9 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
 
     private fun onCursorModesChanged(modes: CursorModes) {
         cursorModes = modes
-        //in the video mode Back leaves fullscreen, whatever the mode of the hidden cursor
-        cursorModesBackCallback.isEnabled = (modes.directNavigation || modes.grab) && !videoMode.isActive
+        //in the video mode Back leaves fullscreen, whatever the mode of the hidden cursor; the direct
+        //navigation mode leaves with the MENU key, not with Back
+        cursorModesBackCallback.isEnabled = modes.grab && !videoMode.isActive
         //in the direct navigation mode a short B press of a game controller goes to the page
         host.backEvents.gameControllersLongPressBForBackNavigation = modes.directNavigation && !videoMode.isActive
     }
@@ -1491,18 +1497,11 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
     }
 
-    /** Highest priority: leaves the direct navigation mode (back to the cursor) or the grab mode of
-     *  the cursor. The navigation mode itself is toggled with the MENU key. */
+    /** Highest priority: leaves the grab mode of the cursor. The navigation mode itself is toggled with
+     *  the MENU key (in both directions), so Back stays the normal Back of the page and the bar. */
     private val cursorModesBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            val cursor = controller.currentTab.value?.webEngine?.virtualCursor
-            if (cursor != null && !cursor.isVirtualCursorMode()) {
-                //direct navigation: Back returns to the cursor, not to the bar (the next Back opens it);
-                //the site keeps its own mode for the next page
-                setNavigationMode(direct = false, persist = false)
-            } else {
-                cursor?.getCursorDrawerDelegate()?.handleBackNavigation()
-            }
+            controller.currentTab.value?.webEngine?.virtualCursor?.getCursorDrawerDelegate()?.handleBackNavigation()
         }
     }
 

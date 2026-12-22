@@ -834,6 +834,208 @@ if (!window.tvBroSnapInstalled) {
             }
         } catch (e) {}
 
+        // The page's own fullscreen / exit-fullscreen button: returns its center as view fractions so the
+        // app can tap it with a real touch (which gives the page user activation for requestFullscreen()).
+        window.tvBroFindFullscreenButton = function () {
+            try {
+                var vw = window.innerWidth || 1;
+                var vh = window.innerHeight || 1;
+                var FULL_RE = /(full[\s_-]?screen|fullscreen|全屏)/i;
+                var EXIT_RE = /(exit|leave|quit|退出|取消|还原)/i;
+                function fullscreenElementIn(doc, depth) {
+                    if (!doc || depth > 4) return null;
+                    try {
+                        var fe = doc.fullscreenElement || doc.webkitFullscreenElement;
+                        if (fe) return fe;
+                        var frames = doc.querySelectorAll("iframe,frame");
+                        for (var i = 0; i < frames.length; i++) {
+                            try {
+                                var child = frames[i].contentDocument;
+                                if (child) {
+                                    var found = fullscreenElementIn(child, depth + 1);
+                                    if (found) return found;
+                                }
+                            } catch (e) {}
+                        }
+                    } catch (e) {}
+                    return null;
+                }
+                function labelOf(el) {
+                    var parts = [];
+                    try {
+                        var names = ["aria-label", "title", "data-title", "data-tooltip", "data-original-title",
+                            "data-action", "data-name", "alt", "id", "class"];
+                        for (var i = 0; i < names.length; i++) {
+                            var v = el.getAttribute && el.getAttribute(names[i]);
+                            if (v) parts.push(v);
+                        }
+                    } catch (e) {}
+                    return parts.join(" ");
+                }
+                var fsEl = fullscreenElementIn(document, 0);
+                var candidates = [];
+                var bestVideo = null;
+                var bestVideoArea = 0;
+                function scan(root, frames, depth) {
+                    if (!root || depth > 4) return;
+                    var list;
+                    try {
+                        list = root.querySelectorAll("*");
+                    } catch (e) {
+                        return;
+                    }
+                    for (var i = 0; i < list.length; i++) {
+                        var el = list[i];
+                        var tag = (el.tagName || "").toUpperCase();
+                        if (tag === "VIDEO") {
+                            try {
+                                var vr = el.getBoundingClientRect();
+                                var area = Math.min(vr.width, vw) * Math.min(vr.height, vh);
+                                if (area > bestVideoArea && vr.width > 20 && vr.height > 20) {
+                                    bestVideoArea = area;
+                                    bestVideo = { el: el, frames: frames };
+                                }
+                            } catch (e) {}
+                            continue;
+                        }
+                        if (tag === "SCRIPT" || tag === "STYLE" || tag === "META" || tag === "LINK" ||
+                            tag === "HEAD" || tag === "HTML" || tag === "BODY" || tag === "BR") continue;
+                        var label = labelOf(el);
+                        if (!FULL_RE.test(label)) continue;
+                        var r;
+                        try {
+                            r = el.getBoundingClientRect();
+                        } catch (e) {
+                            continue;
+                        }
+                        if (!r || r.width < 4 || r.height < 4) continue;
+                        if (r.width * r.height > vw * vh * 0.25) continue;
+                        var off = directFrameOffset(frames);
+                        if (!off) continue;
+                        var cx = off.x + r.left + r.width / 2;
+                        var cy = off.y + r.top + r.height / 2;
+                        var vv = window.visualViewport;
+                        var vLeft = vv ? vv.offsetLeft : 0;
+                        var vTop = vv ? vv.offsetTop : 0;
+                        var vvw = vv ? vv.width : vw;
+                        var vvh = vv ? vv.height : vh;
+                        if (cx < vLeft || cx > vLeft + vvw || cy < vTop || cy > vTop + vvh) continue;
+                        var style;
+                        try {
+                            style = getComputedStyle(el);
+                        } catch (e) {
+                            continue;
+                        }
+                        if (!style || style.display === "none" || style.visibility === "hidden" ||
+                            parseFloat(style.opacity) < 0.1) continue;
+                        try {
+                            var hitDoc = root.nodeType === 9 ? root : el.ownerDocument;
+                            if (hitDoc && hitDoc.elementFromPoint) {
+                                var lx = cx - off.x;
+                                var ly = cy - off.y;
+                                var hit = hitDoc.elementFromPoint(lx, ly);
+                                while (hit && hit.shadowRoot) {
+                                    var inner = null;
+                                    try {
+                                        inner = hit.shadowRoot.elementFromPoint(lx, ly);
+                                    } catch (e) {}
+                                    if (!inner || inner === hit) break;
+                                    hit = inner;
+                                }
+                                if (hit && !directContains(el, hit) && !directContains(hit, el)) continue;
+                            }
+                        } catch (e) {}
+                        candidates.push({
+                            el: el, frames: frames, cx: cx, cy: cy,
+                            area: r.width * r.height, exit: EXIT_RE.test(label)
+                        });
+                    }
+                    var frameList;
+                    try {
+                        frameList = root.querySelectorAll("iframe,frame");
+                    } catch (e) {
+                        return;
+                    }
+                    for (var f = 0; f < frameList.length; f++) {
+                        var childDoc = null;
+                        try {
+                            childDoc = frameList[f].contentDocument;
+                        } catch (e) {
+                            continue;
+                        }
+                        if (childDoc) scan(childDoc, frames.concat([frameList[f]]), depth + 1);
+                    }
+                }
+                scan(document, [], 0);
+                if (!candidates.length) {
+                    if (fsEl) {
+                        try {
+                            var fsDoc = fsEl.ownerDocument;
+                            if (fsDoc && fsDoc.exitFullscreen) {
+                                fsDoc.exitFullscreen();
+                                return { exited: true };
+                            }
+                            if (fsDoc && fsDoc.webkitExitFullscreen) {
+                                fsDoc.webkitExitFullscreen();
+                                return { exited: true };
+                            }
+                        } catch (e) {}
+                    }
+                    return { found: false };
+                }
+                var videoRect = null;
+                if (bestVideo) {
+                    try {
+                        var vfr = bestVideo.el.getBoundingClientRect();
+                        var voff = directFrameOffset(bestVideo.frames);
+                        if (voff) {
+                            videoRect = {
+                                left: voff.x + vfr.left, top: voff.y + vfr.top,
+                                right: voff.x + vfr.right, bottom: voff.y + vfr.bottom
+                            };
+                        }
+                    } catch (e) {}
+                }
+                var videoFullscreen = false;
+                if (videoRect) {
+                    var varea = (videoRect.right - videoRect.left) * (videoRect.bottom - videoRect.top);
+                    videoFullscreen = varea > vw * vh * 0.6;
+                }
+                var wantExit = !!fsEl || videoFullscreen;
+                var best = null;
+                var bestScore = Infinity;
+                for (var c = 0; c < candidates.length; c++) {
+                    var cand = candidates[c];
+                    var score = 0;
+                    if (wantExit && cand.exit) score -= 5000;
+                    if (!wantExit && !cand.exit) score -= 200;
+                    if (videoRect) {
+                        var inside = cand.cx >= videoRect.left - 20 && cand.cx <= videoRect.right + 20 &&
+                            cand.cy >= videoRect.top - 20 && cand.cy <= videoRect.bottom + 20;
+                        if (inside) score -= 2000;
+                        var dx = cand.cx - videoRect.right;
+                        var dy = cand.cy - videoRect.bottom;
+                        score += Math.sqrt(dx * dx + dy * dy);
+                    } else {
+                        var vdx = cand.cx - vw;
+                        var vdy = cand.cy - vh;
+                        score += Math.sqrt(vdx * vdx + vdy * vdy) * 0.5;
+                    }
+                    score += Math.min(cand.area, 5000) * 0.01;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        best = cand;
+                    }
+                }
+                if (!best) return { found: false };
+                var fx = Math.max(0, Math.min(1, best.cx / vw));
+                var fy = Math.max(0, Math.min(1, best.cy / vh));
+                return { found: true, fx: fx, fy: fy, exit: !!best.exit };
+            } catch (e) {
+                return { found: false };
+            }
+        };
+
         window.tvBroSetNavigationMode = function (enabled) {
             directNavEnabled = !!enabled;
             directInvalidateCache();

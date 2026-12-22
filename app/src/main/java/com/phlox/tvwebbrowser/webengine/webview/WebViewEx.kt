@@ -65,6 +65,7 @@ import com.phlox.tvwebbrowser.webengine.LoadErrorKind
 import com.phlox.tvwebbrowser.webengine.LoadErrorPage
 import java.net.URLEncoder
 import java.util.UUID
+import org.json.JSONObject
 
 
 /**
@@ -456,7 +457,7 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
                     if (errorPage.url == url) showErrorPage(errorPage)
                 }
                 callback.onPageFinished(url)
-                evaluateJavascript(getGenericJSInjects(), null)
+                evaluateJavascript(getGenericJSInjects() + "\n;" + navigationModeSyncScript(), null)
                 mediaControls.onPageFinished()
                 elementHiding.onPageFinished()
             }
@@ -774,5 +775,42 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
 
     fun setVirtualCursorMode(enabled: Boolean) {
         this.virtualCursorMode = enabled
+        //the page switches its direct navigation on or off with the mode
+        evaluateJavascript(navigationModeSyncScript(), null)
+    }
+
+    /** Tells the injected script whether the D-pad belongs to the page's direct navigation */
+    private fun navigationModeSyncScript(): String =
+        "(function(){try{if(typeof tvBroSetNavigationMode==='function')" +
+            "tvBroSetNavigationMode(${!virtualCursorMode});}catch(e){}})()"
+
+    /**
+     * Asks the page for the nearest interactive element in the direction of a D-pad press and gets its center
+     * in pixels of this view (null when the page has none). The script respects the zoom and the frames.
+     */
+    fun findSnapTarget(directionX: Float, directionY: Float, cursorX: Float, cursorY: Float,
+                       viewWidth: Int, viewHeight: Int, maxJumpPx: Float, callback: (PointF?) -> Unit) {
+        val script = "(function(){try{var f=window.tvBroFindSnapTarget;" +
+            "if(typeof f!=='function')return null;" +
+            "return f($directionX,$directionY,$cursorX,$cursorY,$viewWidth,$viewHeight,$maxJumpPx);" +
+            "}catch(e){return null;}})()"
+        evaluateJavascript(script) { result ->
+            var point: PointF? = null
+            if (!result.isNullOrBlank() && result != "null" && result != "undefined") {
+                try {
+                    val obj = JSONObject(result)
+                    val x = obj.optDouble("x", Double.NaN)
+                    val y = obj.optDouble("y", Double.NaN)
+                    if (!x.isNaN() && !y.isNaN()) point = PointF(x.toFloat(), y.toFloat())
+                } catch (e: Exception) {
+                    // no target
+                }
+            }
+            callback(point)
+        }
+    }
+
+    fun clearSnapHighlight() {
+        evaluateJavascript("(function(){try{if(typeof tvBroClearSnapHighlight==='function')tvBroClearSnapHighlight();}catch(e){}})()", null)
     }
 }

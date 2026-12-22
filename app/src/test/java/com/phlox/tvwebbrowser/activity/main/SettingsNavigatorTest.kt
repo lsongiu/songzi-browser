@@ -109,6 +109,7 @@ class SettingsNavigatorTest {
         override var keepScreenOn = false
         override var matchFrameRate = false
         override var joystickNavigation = true
+        override var defaultNavigationMode = Config.NavigationMode.CURSOR
         override var cursorSpeed = 100
         override var cursorAcceleration = 100
         override var cursorStepDp = 12

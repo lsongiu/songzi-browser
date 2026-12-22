@@ -250,7 +250,7 @@ In the TV site panel the focus does not leave its rows.
         style="@style/Widget.TVBro.PanelRow"
         android:id="@+id/llSiteView"
         android:nextFocusUp="@+id/llPopups"
-        android:nextFocusDown="@+id/llPlayer"
+        android:nextFocusDown="@+id/llNavigation"
         android:nextFocusLeft="@+id/llSiteView"
         android:nextFocusRight="@+id/llSiteView">
 
@@ -306,6 +306,70 @@ In the TV site panel the focus does not leave its rows.
 
     <View
         style="@style/Widget.TVBro.MenuSeparator"
+        android:id="@+id/vNavigationSeparator" />
+
+    <!-- TV only: the D-pad navigation mode of the site (on-screen cursor or direct); the caption tells whether
+    it is the default or set for this site -->
+    <LinearLayout
+        style="@style/Widget.TVBro.PanelRow"
+        android:id="@+id/llNavigation"
+        android:nextFocusUp="@+id/llSiteView"
+        android:nextFocusDown="@+id/llPlayer"
+        android:nextFocusLeft="@+id/llNavigation"
+        android:nextFocusRight="@+id/llNavigation">
+
+      <ImageView
+          style="@style/Widget.TVBro.MenuIcon"
+          android:id="@+id/ivNavigation"
+          android:src="@drawable/ic_dpad_mode" />
+
+      <LinearLayout
+          android:id="@+id/llNavigationText"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:layout_marginStart="@dimen/ds_panel_icon_text"
+          android:orientation="vertical">
+
+        <TextView
+            style="@style/Widget.TVBro.Text.MenuItem"
+            android:id="@+id/tvNavigationTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/tbColorDsInk"
+            android:text="@string/site_navigation_mode" />
+
+        <TextView
+            style="@style/Widget.TVBro.Text.MenuCaption"
+            android:id="@+id/tvNavigationCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/tbColorDsInk"
+            android:singleLine="true"
+            tools:text="@string/site_view_default" />
+      </LinearLayout>
+
+      <TextView
+          style="@style/Widget.TVBro.Text.MenuItem"
+          android:id="@+id/tvNavigationValue"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="@dimen/ds_panel_icon_text"
+          android:maxWidth="@dimen/ds_panel_value_max_width"
+          android:fontFamily="sans-serif-medium"
+          android:textColor="?attr/tbColorDsInk"
+          android:singleLine="true"
+          android:ellipsize="end"
+          tools:text="@string/navigation_mode_cursor" />
+
+      <ImageView
+          style="@style/Widget.TVBro.MenuIcon"
+          android:id="@+id/ivNavigationChevron"
+          android:src="@drawable/ic_chevron_right" />
+    </LinearLayout>
+
+    <View
+        style="@style/Widget.TVBro.MenuSeparator"
         android:id="@+id/vPlayerSeparator" />
 
     <!-- TV only: the player of the videos the site puts in fullscreen, the TV Bro player or its own; the caption
@@ -313,7 +377,7 @@ In the TV site panel the focus does not leave its rows.
     <LinearLayout
         style="@style/Widget.TVBro.PanelRow"
         android:id="@+id/llPlayer"
-        android:nextFocusUp="@+id/llSiteView"
+        android:nextFocusUp="@+id/llNavigation"
         android:nextFocusDown="@+id/llClearData"
         android:nextFocusLeft="@+id/llPlayer"
         android:nextFocusRight="@+id/llPlayer">

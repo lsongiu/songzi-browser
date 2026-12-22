@@ -152,6 +152,8 @@ interface BrowserShell {
         fun choosePopupBlockLevel()
         /** Lets the user choose the site view (desktop or mobile) of the current site; the page reloads */
         fun chooseSiteView()
+        /** Lets the user choose the navigation mode of the current site (cursor or direct D-pad) */
+        fun chooseSiteNavigationMode()
         /** Asks whether to clear the cookies, stored data and cache of the current site; the page reloads */
         fun clearSiteData()
         /** Downloads a file (not from the engine: a link the shell offers, as a video of the page) */

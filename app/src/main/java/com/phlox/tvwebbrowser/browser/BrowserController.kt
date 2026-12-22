@@ -555,6 +555,43 @@ class BrowserController : ActiveModel() {
     fun onDefaultPlayerChanged() = publishState()
 
     /**
+     * Whether pages of the [host] use direct D-pad navigation: its own setting ([directNavigationSetting]),
+     * else the default navigation mode. Pages without a host (the built-in home page, blank pages) keep the cursor.
+     */
+    fun prefersDirectNavigation(host: String): Boolean =
+        if (host.isEmpty()) false else directNavigationSetting(host) ?: defaultDirectNavigation
+
+    /** The navigation mode the [host] follows while it has no setting of its own */
+    fun defaultDirectNavigationOf(host: String): Boolean = defaultDirectNavigation
+
+    private val defaultDirectNavigation: Boolean
+        get() = config.defaultNavigationMode == Config.NavigationMode.DIRECT
+
+    /** The navigation mode the [host] chose: true direct, false cursor, null the default */
+    fun directNavigationSetting(host: String): Boolean? =
+        if (host.isEmpty()) null else hostConfigs.directNavigationSetting(host)
+
+    /**
+     * Sets the navigation mode of the [host], null for the default; [prefersDirectNavigation] gives it at once.
+     * @return the write, which is not cancelled with the model
+     */
+    fun setDirectNavigation(host: String, direct: Boolean?): Job {
+        val write = TVBro.container.appScope.launch { hostConfigs.setDirectNavigation(host, direct) }
+        publishState()
+        return write
+    }
+
+    /**
+     * Sets the navigation mode of the [host] as the site settings choose it: a host keeps its own setting only
+     * while it differs from the default one. @return the write
+     */
+    fun setSiteNavigationMode(host: String, direct: Boolean): Job =
+        setDirectNavigation(host, if (direct == defaultDirectNavigationOf(host)) null else direct)
+
+    /** The default navigation mode changed: the site settings and the current tab follow it */
+    fun onDefaultNavigationModeChanged() = publishState()
+
+    /**
      * Tabs get the new default view or User-Agent (settings of all sites); the current tab loads again if its view
      * changed
      */
@@ -751,6 +788,8 @@ class BrowserController : ActiveModel() {
             siteViewIsDefault = hostNameOf(tab)?.let { hostConfigs.desktopViewSetting(it) } == null,
             builtInPlayer = prefersBuiltInPlayer(hostNameOf(tab) ?: ""),
             builtInPlayerIsDefault = hostNameOf(tab)?.let { hostConfigs.builtInPlayerSetting(it) } == null,
+            directNavigation = prefersDirectNavigation(hostNameOf(tab) ?: ""),
+            directNavigationIsDefault = hostNameOf(tab)?.let { hostConfigs.directNavigationSetting(it) } == null,
             siteDataClearable = WebEngineFactory.supportsSiteDataClearing()
         )
     }

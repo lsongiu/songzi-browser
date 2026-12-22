@@ -1015,6 +1015,8 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
 
         override fun chooseSiteView() = host.chooseSiteView()
 
+        override fun chooseSiteNavigationMode() = host.chooseSiteNavigationMode()
+
         override fun chooseSitePlayer() = this@TvShell.chooseSitePlayer()
 
         override fun clearSiteData() = host.clearSiteData()
@@ -1144,6 +1146,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         vb.vAddressSuggestions.onHighlightChanged = { addressSuggestionsBackCallback.isEnabled = it >= 0 }
         vb.vFindBar.callback = findBarCallback
         vb.vSitePanel.callback = sitePanelCallback
+        vb.vCursorMenu.onEnterDirectNavigationMode = { setNavigationMode(direct = true) }
         vb.vTabMenu.callback = tabMenuCallback
         vb.vBookmarksPanel.attach(lifecycleScope, vb.vPopupMenu, bookmarksCallback)
         vb.vDownloadsPanel.attach(lifecycleScope, vb.vPopupMenu, downloadsCallback) { showAllDownloads(it) }
@@ -1278,11 +1281,43 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         if (tabChanged) {
             onRenderedTabChanged()
         }
+        applyNavigationMode(state)
         //the address is not touched while the user edits it or browses the tabs list
         //(then the address of the focused tab is shown)
         if (tabChanged || (!vb.vActionBar.isEditingAddress() &&
                     tabByTitleIndex(vb.vTabs.current) == controller.currentTab.value)) {
             vb.vActionBar.setAddressBoxText(state.url)
+        }
+    }
+
+    /** The shown tab, page and preference the navigation mode was last applied for */
+    private var navigationModeTab: Int? = null
+    private var navigationModeUrl: String? = null
+    private var navigationModePreference: Boolean? = null
+
+    /**
+     * Gives the shown tab the navigation mode of its site (or the default one) when a tab or a page opens, or
+     * when the preference changes. A mode switched with Back stays for the current page until the next one.
+     */
+    private fun applyNavigationMode(state: CurrentTabState) {
+        if (!state.hasTab) {
+            navigationModeTab = null
+            navigationModeUrl = null
+            navigationModePreference = null
+            return
+        }
+        val cursor = controller.currentTab.value?.webEngine?.virtualCursor ?: return
+        val page = state.url.substringBefore('#')
+        val pageChanged = navigationModeTab != state.tabIdentity || navigationModeUrl != page
+        val preferenceChanged = navigationModePreference != state.directNavigation
+        navigationModeTab = state.tabIdentity
+        navigationModeUrl = page
+        navigationModePreference = state.directNavigation
+        if (pageChanged || preferenceChanged) {
+            val cursorMode = !state.directNavigation
+            if (cursor.isVirtualCursorMode() != cursorMode) {
+                cursor.setVirtualCursorMode(cursorMode)
+            }
         }
     }
 
@@ -1293,8 +1328,8 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
     private var cursorModes = CursorModes()
 
     /**
-     * Follows the cursor modes of the shown tab. The grab and direct navigation modes belong
-     * to the page they were turned on for, so they end when another tab is shown.
+     * Follows the cursor modes of the shown tab. The grab mode belongs to the page it was turned on for,
+     * so it ends when another tab is shown; the navigation mode follows its site (see [applyNavigationMode]).
      */
     private fun onRenderedTabChanged() {
         mediaStateJob?.cancel()
@@ -1320,11 +1355,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
             onCursorModesChanged(CursorModes())
             return
         }
-        // A newly shown tab always starts in the cursor mode. The navigation mode changes only when
-        // the user does it (the Menu hotkey or the D-pad button of the cursor menu), never on its own.
-        if (!cursor.isVirtualCursorMode()) {
-            cursor.setVirtualCursorMode(true)
-        }
+        // the navigation mode of the tab comes from its site or the default one (applied by render)
         cursor.getCursorDrawerDelegate()?.let {
             if (it.canHandleBackNavigation()) it.handleBackNavigation()
         }
@@ -1347,12 +1378,28 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         if (takesDpad()) return
         val cursor = controller.currentTab.value?.webEngine?.virtualCursor ?: return
         val toCursor = !cursor.isVirtualCursorMode()
-        cursor.setVirtualCursorMode(toCursor)
+        //the chosen mode is kept for the site (until the user chooses otherwise there)
+        setNavigationMode(direct = !toCursor)
         NotificationView.show(
             vb.rlRoot,
             if (toCursor) R.drawable.ic_remote else R.drawable.ic_dpad_mode,
             activity.getString(if (toCursor) R.string.navigation_mode_cursor_on else R.string.navigation_mode_direct_on)
         )
+    }
+
+    /**
+     * Turns the cursor on ([direct] false) or off (direct D-pad navigation) for the shown tab and, when
+     * [persist], remembers the choice for its host (a host without one follows the default setting).
+     */
+    private fun setNavigationMode(direct: Boolean, persist: Boolean = true) {
+        val cursor = controller.currentTab.value?.webEngine?.virtualCursor ?: return
+        if (cursor.isVirtualCursorMode() != !direct) {
+            cursor.setVirtualCursorMode(!direct)
+        }
+        if (persist) {
+            val host = controller.currentTabState.value.host
+            if (host.isNotEmpty()) controller.setSiteNavigationMode(host, direct)
+        }
     }
 
     private fun onCursorModesChanged(modes: CursorModes) {
@@ -1450,8 +1497,9 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         override fun handleOnBackPressed() {
             val cursor = controller.currentTab.value?.webEngine?.virtualCursor
             if (cursor != null && !cursor.isVirtualCursorMode()) {
-                //direct navigation: Back returns to the cursor, not to the bar (the next Back opens it)
-                cursor.setVirtualCursorMode(true)
+                //direct navigation: Back returns to the cursor, not to the bar (the next Back opens it);
+                //the site keeps its own mode for the next page
+                setNavigationMode(direct = false, persist = false)
             } else {
                 cursor?.getCursorDrawerDelegate()?.handleBackNavigation()
             }

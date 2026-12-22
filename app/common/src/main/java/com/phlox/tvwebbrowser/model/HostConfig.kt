@@ -29,6 +29,12 @@ class HostConfig(
      */
     @ColumnInfo(name = "built_in_player")
     var builtInPlayer: Boolean? = null
+    /**
+     * The D-pad goes straight to the page (direct navigation, true) or moves the on-screen cursor (false);
+     * null if it follows the default navigation mode
+     */
+    @ColumnInfo(name = "direct_navigation")
+    var directNavigation: Boolean? = null
 
     companion object {
         const val POPUP_BLOCK_NONE = 0

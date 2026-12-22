@@ -227,6 +227,8 @@
   <string name="site_view_default">所有网站的默认设置</string>
   <string name="site_view_of_site">为此网站设置</string>
   <string name="site_view_s">网站视图（%s）</string>
+  <string name="site_navigation_mode">导航模式</string>
+  <string name="site_navigation_mode_s">导航模式（%s）</string>
   <string name="clear_site_data">清除网站数据…</string>
   <string name="clear_site_data_caption">Cookie、登录状态和存储的数据</string>
   <string name="clear_site_data_title">要清除 %s 的数据吗？</string>

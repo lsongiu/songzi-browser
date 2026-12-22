@@ -40,6 +40,8 @@ class SiteSettingsView @JvmOverloads constructor(
         fun choosePopupBlockLevel()
         /** Opens the choice of the site view, desktop or mobile; the page reloads */
         fun chooseSiteView()
+        /** Opens the choice of the D-pad navigation mode of the site (TV only: the panel has the row) */
+        fun chooseSiteNavigationMode() {}
         /** Opens the choice of the player of the videos the site puts in fullscreen (TV only: the panel has the row) */
         fun chooseSitePlayer() {}
         /** Asks whether to clear the data of the site; the page reloads */
@@ -63,16 +65,20 @@ class SiteSettingsView @JvmOverloads constructor(
     val firstRow: View get() = vb.llAdBlock
 
     /** In the order of the panel */
-    private val rows get() = listOf(vb.llAdBlock, vb.llPopups, vb.llSiteView, vb.llPlayer, vb.llClearData)
-    private val rowIcons get() = listOf(vb.ivAdBlock, vb.ivPopups, vb.ivSiteView, vb.ivPlayer, vb.ivClearData)
-    private val rowTexts get() = listOf(vb.llAdBlockText, vb.llPopupsText, vb.llSiteViewText, vb.llPlayerText,
-        vb.llClearDataText)
-    private val titles get() = listOf(vb.tvAdBlockTitle, vb.tvPopupsTitle, vb.tvSiteViewTitle, vb.tvPlayerTitle,
-        vb.tvClearDataTitle)
-    private val captions get() = listOf(vb.tvAdBlockCount, vb.tvPopupsCount, vb.tvSiteViewCaption, vb.tvPlayerCaption,
-        vb.tvClearDataCaption)
-    private val values get() = listOf(vb.tvAdBlockValue, vb.tvPopupsValue, vb.tvSiteViewValue, vb.tvPlayerValue)
-    private val chevrons get() = listOf(vb.ivPopupsChevron, vb.ivSiteViewChevron, vb.ivPlayerChevron)
+    private val rows get() = listOf(vb.llAdBlock, vb.llPopups, vb.llSiteView, vb.llNavigation, vb.llPlayer,
+        vb.llClearData)
+    private val rowIcons get() = listOf(vb.ivAdBlock, vb.ivPopups, vb.ivSiteView, vb.ivNavigation, vb.ivPlayer,
+        vb.ivClearData)
+    private val rowTexts get() = listOf(vb.llAdBlockText, vb.llPopupsText, vb.llSiteViewText, vb.llNavigationText,
+        vb.llPlayerText, vb.llClearDataText)
+    private val titles get() = listOf(vb.tvAdBlockTitle, vb.tvPopupsTitle, vb.tvSiteViewTitle, vb.tvNavigationTitle,
+        vb.tvPlayerTitle, vb.tvClearDataTitle)
+    private val captions get() = listOf(vb.tvAdBlockCount, vb.tvPopupsCount, vb.tvSiteViewCaption,
+        vb.tvNavigationCaption, vb.tvPlayerCaption, vb.tvClearDataCaption)
+    private val values get() = listOf(vb.tvAdBlockValue, vb.tvPopupsValue, vb.tvSiteViewValue, vb.tvNavigationValue,
+        vb.tvPlayerValue)
+    private val chevrons get() = listOf(vb.ivPopupsChevron, vb.ivSiteViewChevron, vb.ivNavigationChevron,
+        vb.ivPlayerChevron)
 
     init {
         orientation = VERTICAL
@@ -80,6 +86,7 @@ class SiteSettingsView @JvmOverloads constructor(
         vb.llAdBlock.setOnClickListener { callback?.toggleAdBlock() }
         vb.llPopups.setOnClickListener { callback?.choosePopupBlockLevel() }
         vb.llSiteView.setOnClickListener { callback?.chooseSiteView() }
+        vb.llNavigation.setOnClickListener { callback?.chooseSiteNavigationMode() }
         vb.llPlayer.setOnClickListener { callback?.chooseSitePlayer() }
         vb.llClearData.setOnClickListener { callback?.clearSiteData() }
         vb.llMenuHeader.setOnClickListener { callback?.openSiteSettings() }
@@ -108,7 +115,14 @@ class SiteSettingsView @JvmOverloads constructor(
         vb.llSiteView.visibility = siteView
         vb.tvSiteViewValue.text = resources.getStringArray(R.array.site_views)[siteViewPosition(state.desktopView)]
         vb.tvSiteViewCaption.setText(if (state.siteViewIsDefault) R.string.site_view_default else R.string.site_view_of_site)
-        //the TV Bro player is the one of the TV interface
+        //the D-pad navigation mode and the TV Bro player are of the TV interface
+        val navigation = if (variant == Variant.PANEL && state.host.isNotEmpty()) VISIBLE else GONE
+        vb.vNavigationSeparator.visibility = navigation
+        vb.llNavigation.visibility = navigation
+        vb.tvNavigationValue.setText(if (state.directNavigation) R.string.navigation_mode_direct else
+            R.string.navigation_mode_cursor)
+        vb.tvNavigationCaption.setText(if (state.directNavigationIsDefault) R.string.site_view_default else
+            R.string.site_view_of_site)
         val player = if (variant == Variant.PANEL && state.host.isNotEmpty()) VISIBLE else GONE
         vb.vPlayerSeparator.visibility = player
         vb.llPlayer.visibility = player
@@ -177,7 +191,8 @@ class SiteSettingsView @JvmOverloads constructor(
     private fun applyTouchRows(@DimenRes rowHeight: Int, @DimenRes titleSize: Int, @DimenRes gap: Int) {
         for (row in rows) {
             row.updateLayoutParams { height = px(rowHeight) }
-            val end = if (row == vb.llPopups || row == vb.llSiteView || row == vb.llPlayer) R.dimen.ds_phone_site_row_padding_end else
+            val end = if (row == vb.llPopups || row == vb.llSiteView || row == vb.llNavigation || row == vb.llPlayer)
+                R.dimen.ds_phone_site_row_padding_end else
                 R.dimen.ds_phone_site_row_padding_start
             row.setPaddingRelative(px(R.dimen.ds_phone_site_row_padding_start), 0, px(end), 0)
         }

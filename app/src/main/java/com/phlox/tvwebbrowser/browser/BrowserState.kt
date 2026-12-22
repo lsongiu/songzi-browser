@@ -35,6 +35,10 @@ data class CurrentTabState(
     val builtInPlayer: Boolean = true,
     /** That player is the default for all sites, not a setting of this site */
     val builtInPlayerIsDefault: Boolean = true,
+    /** The D-pad goes straight to the page (direct navigation), not to the on-screen cursor */
+    val directNavigation: Boolean = false,
+    /** The navigation mode is the default for all sites, not a setting of this site */
+    val directNavigationIsDefault: Boolean = true,
     /** The engine can clear the data of the site */
     val siteDataClearable: Boolean = false
 )

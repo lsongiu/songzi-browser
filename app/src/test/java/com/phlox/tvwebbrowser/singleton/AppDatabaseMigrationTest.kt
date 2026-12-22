@@ -120,7 +120,7 @@ class AppDatabaseMigrationTest {
         assertEquals(1, runBlocking { db.historyDao().count() })
 
         val sqlDb = db.openHelper.readableDatabase
-        assertEquals(29, sqlDb.version)
+        assertEquals(30, sqlDb.version)
         sqlDb.query("PRAGMA table_info(tabs)").use { cursor ->
             val nameIndex = cursor.getColumnIndex("name")
             val columns = ArrayList<String>()
@@ -418,5 +418,31 @@ class AppDatabaseMigrationTest {
         db.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE name = 'paired_devices'").use {
             assertEquals(0, it.count)
         }
+    }
+
+    @Test
+    fun migrate29To30AddsTheNavigationModeOfHosts() {
+        createDatabase(29) { db ->
+            db.insert("hosts", null, ContentValues().apply {
+                put("id", 1L)
+                put("host_name", "example.com")
+                put("popup_block_level", 0)
+                put("favicon", "example.png")
+                put("adblock", 0)
+                put("desktop_view", 1)
+                put("built_in_player", 0)
+            })
+        }
+
+        val db = openMigrated()
+        val host = runBlocking { db.hostsDao().findByHostName("example.com") }!!
+        //the navigation mode follows the default
+        assertNull(host.directNavigation)
+        assertEquals(true, host.desktopView)
+        assertEquals(false, host.builtInPlayer)
+        assertEquals("example.png", host.favicon)
+        runBlocking { db.hostsDao().setDirectNavigation("example.com", true) }
+        assertEquals(listOf(HostsDao.DirectNavigationSetting("example.com", true)),
+            runBlocking { db.hostsDao().directNavigationSettings() })
     }
 }

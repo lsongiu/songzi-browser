@@ -165,6 +165,8 @@
     <string name="site_view_of_site">Set for this site</string>
     <!-- the title of the choice of the site view, %s is the host -->
     <string name="site_view_s">Site view (%s)</string>
+    <string name="site_navigation_mode">Navigation mode</string>
+    <string name="site_navigation_mode_s">Navigation mode (%s)</string>
     <!-- the last row of the site settings, and its confirmation; %s is the host -->
     <string name="clear_site_data">Clear site data…</string>
     <string name="clear_site_data_caption">Cookies, sign-ins and stored data</string>

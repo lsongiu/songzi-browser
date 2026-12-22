@@ -331,6 +331,20 @@ open class MainActivity : AppCompatActivity(), BrowserShell.Host {
             .show()
     }
 
+    override fun chooseSiteNavigationMode() {
+        val tab = controller.currentTab.value ?: return
+        val state = controller.currentTabState.value
+        if (state.host.isEmpty()) return
+        val options = arrayOf(getString(R.string.navigation_mode_cursor), getString(R.string.navigation_mode_direct))
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.site_navigation_mode_s, state.host))
+            .setSingleChoiceItems(options, if (state.directNavigation) 1 else 0) { dialog, position ->
+                controller.setSiteNavigationMode(state.host, direct = position == 1)
+                dialog.dismiss()
+            }
+            .show()
+    }
+
     override fun clearSiteData() {
         val tab = controller.currentTab.value ?: return
         val host = controller.currentTabState.value.host

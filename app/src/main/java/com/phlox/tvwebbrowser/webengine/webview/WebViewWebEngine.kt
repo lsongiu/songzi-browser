@@ -59,6 +59,8 @@ import org.json.JSONObject
 class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, SiteViewSupport,
     MediaPlaybackSupport, PageVideosSupport, FindInPageSupport, CursorDrawerDelegate.Callback {
     private var webView: WebViewEx? = null
+    /** The cursor mode the engine shows, kept when its view is created again (a new view starts in it) */
+    private var virtualCursorMode = true
     internal var callback: WebEngineCallbacks? = null
     /** The cursor surface around [webView] and the fullscreen view, created and dropped together with [webView] */
     private var cursorLayout: CursorLayout? = null
@@ -208,15 +210,37 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
     override fun getOrCreateView(activityContext: Context): View {
         if (webView == null) {
             val webView = WebViewEx(activityContext, webViewCallback, jsInterface)
+            webView.setVirtualCursorMode(virtualCursorMode)
             if (appliedDesktopView || appliedUserAgent != null) webView.setSiteView(appliedDesktopView, appliedUserAgent)
             cursorLayout = CursorLayout(activityContext).apply {
                 addView(webView)
+                cursorEnabled = virtualCursorMode
                 cursorDrawerDelegate.callback = this@WebViewWebEngine
+                cursorDrawerDelegate.snapProvider = object : CursorDrawerDelegate.SnapProvider {
+                    override fun findTarget(directionX: Float, directionY: Float, fromX: Float, fromY: Float,
+                                            maxJumpPx: Float,
+                                            onResult: (android.graphics.PointF?) -> Unit) {
+                        val layout = cursorLayout
+                        //fullscreen views and players keep their own D-pad handling: no snapping over them
+                        if (layout == null || fullScreenView != null ||
+                            layout.width <= 0 || layout.height <= 0) {
+                            onResult(null)
+                            return
+                        }
+                        webView.findSnapTarget(directionX, directionY, fromX, fromY,
+                            layout.width, layout.height, maxJumpPx) {
+                            onResult(it)
+                        }
+                    }
+
+                    override fun clearHighlight() {
+                        webView.clearSnapHighlight()
+                    }
+                }
                 mouseClicks = WebViewMouseClicks.get(activityContext)
             }
             applyPointerMode()
-            //a new cursor surface starts in the cursor mode
-            _cursorModes.value = CursorModes()
+            _cursorModes.value = CursorModes(directNavigation = !virtualCursorMode)
             //the matches of findAllAsync, counted on: their number grows until it is done
             webView.setFindListener { activeMatchOrdinal, numberOfMatches, _ ->
                 val query = findQuery ?: return@setFindListener
@@ -418,14 +442,16 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
     }
 
     override fun isVirtualCursorMode(): Boolean {
-        return cursorLayout?.cursorEnabled ?: true
+        return cursorLayout?.cursorEnabled ?: virtualCursorMode
     }
 
     override fun setVirtualCursorMode(enabled: Boolean) {
-        val cursorLayout = cursorLayout ?: return
-        cursorLayout.cursorEnabled = enabled
-        if (enabled) {
-            cursorLayout.cursorDrawerDelegate.animateAppearing()
+        virtualCursorMode = enabled
+        cursorLayout?.let {
+            it.cursorEnabled = enabled
+            if (enabled) {
+                it.cursorDrawerDelegate.animateAppearing()
+            }
         }
         webView?.setVirtualCursorMode(enabled)
         _cursorModes.update { it.copy(directNavigation = !enabled) }
@@ -548,6 +574,8 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
         }
 
         override fun onPageStarted(url: String?) {
+            //a snap lookup or highlight of the old page must not reach the new one
+            cursorLayout?.cursorDrawerDelegate?.onPageChanged()
             //a page that came in the wrong view (a redirect to or from a page that needs the mobile view, going
             //back) loads again in its own, once
             if (!siteViewCorrected && applySiteView(url)) {

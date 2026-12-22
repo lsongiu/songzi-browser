@@ -32,6 +32,8 @@ class CursorMenuView @JvmOverloads constructor(
     private var vb: ViewCursorMenuBinding =
         ViewCursorMenuBinding.inflate(LayoutInflater.from(context), this, true)
     private var menuContext: MenuContext? = null
+    /** What the menu does when the user chooses the direct navigation mode; the shell remembers it for the site */
+    var onEnterDirectNavigationMode: (() -> Unit)? = null
     private var handler = Handler(Looper.getMainLooper())
     private var lastShowTime = 0L
     private var openAnimator: ValueAnimator? = null
@@ -224,7 +226,8 @@ class CursorMenuView @JvmOverloads constructor(
     }
 
     private fun enterDirectNavigationMode(mc: MenuContext) {
-        mc.tab.webEngine.virtualCursor?.setVirtualCursorMode(false)
+        onEnterDirectNavigationMode?.invoke()
+            ?: mc.tab.webEngine.virtualCursor?.setVirtualCursorMode(false)
     }
 
     private fun showDirectNavigationModeDialog(mc: MenuContext) {

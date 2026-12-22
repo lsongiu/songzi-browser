@@ -266,6 +266,13 @@ class AppSettingsStore(
         set(value) {
             config.disableMotionAxesDpadNavigation = !value
         }
+    override var defaultNavigationMode: Config.NavigationMode
+        get() = config.defaultNavigationMode
+        set(value) {
+            if (config.defaultNavigationMode == value) return
+            config.defaultNavigationMode = value
+            controller.onDefaultNavigationModeChanged()
+        }
     override var cursorSpeed: Int by config::cursorMaxSpeedPercent
     override var cursorAcceleration: Int by config::cursorAccelerationPercent
     override var cursorStepDp: Int by config::cursorStepDp

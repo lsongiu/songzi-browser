@@ -129,6 +129,28 @@ class HostConfigRepositoryTest {
     }
 
     @Test
+    fun navigationModeSettingsOfAllHostsAreLoadedAndStoredWithTheOtherSettings() = runBlocking {
+        db.hostsDao().setDirectNavigation("a.com", true)
+        db.hostsDao().setDesktopView("a.com", true)
+        assertNull(repository.directNavigationSetting("a.com"))
+        repository.loadSiteSettings()
+        assertEquals(true, repository.directNavigationSetting("a.com"))
+        assertEquals(true, repository.desktopViewSetting("a.com"))
+
+        repository.setDirectNavigation("b.com", false)
+        assertEquals(false, repository.directNavigationSetting("b.com"))
+        assertEquals(false, db.hostsDao().findByHostName("b.com")!!.directNavigation)
+        //back to the default: the other settings of the host stay
+        repository.setDirectNavigation("a.com", null)
+        assertNull(repository.directNavigationSetting("a.com"))
+        val stored = db.hostsDao().findByHostName("a.com")!!
+        assertNull(stored.directNavigation)
+        assertEquals(true, stored.desktopView)
+        assertEquals(listOf(HostsDao.DirectNavigationSetting("b.com", false)),
+            db.hostsDao().directNavigationSettings())
+    }
+
+    @Test
     fun configWrittenByAnotherRepositoryIsNotLost() = runBlocking {
         //like FaviconsPool and the popup blocking menu writing at the same time
         val other = HostConfigRepository(db.hostsDao())

@@ -43,6 +43,8 @@ class Config(val prefs: SharedPreferences, private val credentialsPrefs: SharedP
         const val CURSOR_STEP_DP_MIN = 8
         const val CURSOR_STEP_DP_MAX = 32
         const val CURSOR_STEP_DP_DEFAULT = 12
+        /** The navigation mode a page opens in when its host has no setting of its own */
+        const val DEFAULT_NAVIGATION_MODE_KEY = "default_navigation_mode"
         const val INCOGNITO_MODE_KEY = "incognito_mode"
         const val INCOGNITO_MODE_HINT_SUPPRESS_KEY = "incognito_mode_hint_suppress"
         /** "Don't show again" of the dialog that told about the built-in player before its toast ([builtInPlayerIntroShown]) */
@@ -188,6 +190,11 @@ class Config(val prefs: SharedPreferences, private val credentialsPrefs: SharedP
         BOOKMARKS, LATEST_HISTORY, MOST_VISITED
     }
 
+    /** How the D-pad controls a page: moving the virtual cursor or sent straight to the page */
+    enum class NavigationMode {
+        CURSOR, DIRECT
+    }
+
     /** How long a visit stays in the browsing history: [days] */
     enum class HistoryRetention(val days: Int) {
         WEEK(7), MONTH(30), THREE_MONTHS(90), SIX_MONTHS(180), YEAR(365)
@@ -241,6 +248,15 @@ class Config(val prefs: SharedPreferences, private val credentialsPrefs: SharedP
         get() = prefs.getBoolean(DIRECT_NAVIGATION_MODE_HINT_SUPPRESS_KEY, false)
         set(value) {
             prefs.edit().putBoolean(DIRECT_NAVIGATION_MODE_HINT_SUPPRESS_KEY, value).apply()
+        }
+
+    /** How the D-pad controls a page that has no navigation mode of its own */
+    var defaultNavigationMode: NavigationMode
+        get() = NavigationMode.entries.getOrElse(prefs.getInt(DEFAULT_NAVIGATION_MODE_KEY, 0)) {
+            NavigationMode.CURSOR
+        }
+        set(value) {
+            prefs.edit().putInt(DEFAULT_NAVIGATION_MODE_KEY, value.ordinal).apply()
         }
 
     var keepScreenOn: Boolean

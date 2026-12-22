@@ -24,6 +24,8 @@ class HostConfigRepository(private val dao: HostsDao) {
     private val desktopViewSettings = ConcurrentHashMap<String, Boolean>()
     /** The player of fullscreen videos: decided on the main thread when a video goes fullscreen, so in memory too */
     private val builtInPlayerSettings = ConcurrentHashMap<String, Boolean>()
+    /** The navigation mode of the host (true: direct D-pad navigation); followed when a page or a new tab opens */
+    private val directNavigationSettings = ConcurrentHashMap<String, Boolean>()
     @Volatile
     private var siteSettingsLoaded = false
 
@@ -47,13 +49,14 @@ class HostConfigRepository(private val dao: HostsDao) {
         reload(host)
     }
 
-    /** Loads [adBlockSetting]s, [desktopViewSetting]s and [builtInPlayerSetting]s, once */
+    /** Loads [adBlockSetting]s, [desktopViewSetting]s, [builtInPlayerSetting]s and [directNavigationSetting]s, once */
     suspend fun loadSiteSettings() {
         if (siteSettingsLoaded) return
         //settings changed while loading are newer
         dao.adBlockSettings().forEach { adBlockSettings.putIfAbsent(it.hostName, it.adblock) }
         dao.desktopViewSettings().forEach { desktopViewSettings.putIfAbsent(it.hostName, it.desktopView) }
         dao.builtInPlayerSettings().forEach { builtInPlayerSettings.putIfAbsent(it.hostName, it.builtInPlayer) }
+        dao.directNavigationSettings().forEach { directNavigationSettings.putIfAbsent(it.hostName, it.directNavigation) }
         siteSettingsLoaded = true
     }
 
@@ -102,6 +105,22 @@ class HostConfigRepository(private val dao: HostsDao) {
     suspend fun setBuiltInPlayer(host: String, builtInPlayer: Boolean?) {
         if (builtInPlayer == null) builtInPlayerSettings.remove(host) else builtInPlayerSettings[host] = builtInPlayer
         dao.setBuiltInPlayer(host, builtInPlayer)
+        reload(host)
+    }
+
+    /**
+     * The navigation mode of the host (true: the D-pad goes to the page, direct navigation); null if it has
+     * none (or [loadSiteSettings] was not done yet). Can be called from any thread.
+     */
+    fun directNavigationSetting(host: String): Boolean? = directNavigationSettings[host]
+
+    /**
+     * Sets the navigation mode of the host, null to follow the default one. [directNavigationSetting] gives
+     * the new value right away, before the write is done.
+     */
+    suspend fun setDirectNavigation(host: String, direct: Boolean?) {
+        if (direct == null) directNavigationSettings.remove(host) else directNavigationSettings[host] = direct
+        dao.setDirectNavigation(host, direct)
         reload(host)
     }
 

@@ -16,6 +16,7 @@ import com.phlox.tvwebbrowser.AppContext
 import com.phlox.tvwebbrowser.Config
 import com.phlox.tvwebbrowser.utils.Utils
 import kotlin.math.hypot
+import kotlin.math.max
 
 /**
  * The virtual cursor: movement, the selection keys, visibility timing, press and grab state.
@@ -53,9 +54,20 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
         }
 
     private var cursorRadiusAnimationMultiplier: Float = 1f
-    /** Pixels/sec cap baseline from display width (see [init]); scaled by [Config.cursorMaxSpeedPercent]. */
+    /** Pixels per frame cap baseline from the screen size (see [updateAdaptiveMetrics]); scaled by [Config.cursorMaxSpeedPercent]. */
     private var maxSpeedBaselinePx: Float = 0f
     private var scrollStartPadding = 100
+    /** Scales the acceleration with the screen, so the time to reach the cap stays the same */
+    private var accelerationScreenScale: Float = 1f
+    /** The step of the last tap (surface pixels), the base of the speed when a held key starts moving on */
+    private var lastStepPx: Float = 0f
+    /** Consecutive taps in the same direction accelerate the step (see TAP_STREAK_*) */
+    private var tapStreak = 0
+    private var lastTapTime = 0L
+    private var lastTapDx = 0f
+    private var lastTapDy = 0f
+    /** A held key that starts continuous movement moves at least at the speed of its step */
+    private var startMovementWithTapSpeed = false
     /** Where the cursor moves, each component in -1..1; (0, 0) while it stands */
     private val cursorDirection = PointF(0f, 0f)
     val cursorPosition = PointF(0f, 0f)
@@ -80,6 +92,31 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
     private val scrollRemainder = PointF()
     private val tmpPointF = PointF()
     var callback: Callback? = null
+    /**
+     * Looks for an interactive element of the page in the direction of a first D-pad press and finds its
+     * center in surface pixels (null if the page has none, or the engine can not look it up). The cursor
+     * jumps there and highlights it instead of taking its step; without a target the step is taken.
+     * The result may come asynchronously; it is dropped when the cursor moved or continuous movement began.
+     */
+    var snapProvider: SnapProvider? = null
+    interface SnapProvider {
+        /**
+         * Finds the next interactive element in the direction. Only a target whose center is at most
+         * [maxJumpPx] away from the cursor is a snap; farther ones are left to the cursor step.
+         */
+        fun findTarget(directionX: Float, directionY: Float, fromX: Float, fromY: Float, maxJumpPx: Float,
+                       onResult: (PointF?) -> Unit)
+        /** Removes the highlight of the target last found */
+        fun clearHighlight() {}
+    }
+    private var snapSeq = 0
+    private var snapPending = false
+    private var snapDirectionX = 0f
+    private var snapDirectionY = 0f
+    private var snapPressedAt = 0L
+    /** The page shows the highlight of the target last snapped to */
+    private var snapHighlightVisible = false
+    private val snapFallbackRunnable = Runnable { onSnapTimeout(snapSeq) }
     var customScrollCallback: CustomScrollCallback?
         get() = scroller.customScrollCallback
         set(value) {
@@ -183,24 +220,70 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
         val displaySize = Point()
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getSize(displaySize)
-        maxSpeedBaselinePx = (displaySize.x / 25).toFloat()
-        scrollStartPadding = displaySize.x / 15
+        updateAdaptiveMetrics(max(displaySize.x, displaySize.y), minOf(displaySize.x, displaySize.y))
+    }
+
+    /** The step and the speed follow the screen: bigger screens move proportionally faster and scroll at wider edges */
+    private fun updateAdaptiveMetrics(width: Int, height: Int) {
+        val longSide = max(max(width, height), 1)
+        val shortSide = max(minOf(width, height), 1)
+        maxSpeedBaselinePx = longSide / 25f
+        scrollStartPadding = (shortSide / 15).coerceAtLeast(1)
+        //the acceleration keeps the time-to-cap of a 1920 px wide screen
+        accelerationScreenScale = (maxSpeedBaselinePx / REFERENCE_SPEED_BASELINE_PX).coerceIn(0.25f, 3f)
     }
 
     fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         cursorPosition.set(w / 2.0f, h / 2.0f)
+        updateAdaptiveMetrics(w, h)
         scroller.onSizeChanged(w, h)
         scheduleCursorHide()
     }
 
     /** Shows the cursor at the point of the surface (kept inside it) */
     fun moveTo(x: Float, y: Float) {
+        invalidateSnap()
+        clearSnapHighlight()
+        resetTapStreak()
         cursorPosition.set(bound(x, 0f, (surface.width - 1).toFloat()), bound(y, 0f, (surface.height - 1).toFloat()))
         if (!dpadCenterPressed) {
             // a mouse hovers the new place, a finger in the air reports nothing
             pointer.move(cursorPosition.x, cursorPosition.y, false)
         }
         animateAppearing()
+    }
+
+    /** Drops a snap lookup in flight and its fallback; its result is no longer wanted */
+    private fun invalidateSnap() {
+        val hadPending = snapPending
+        snapSeq++
+        snapPending = false
+        surface.removeCallbacks(snapFallbackRunnable)
+        if (hadPending) {
+            //the page may have highlighted a target of the dropped lookup
+            snapHighlightVisible = false
+            snapProvider?.clearHighlight()
+        }
+    }
+
+    /** Removes the highlight of the snap target, if there is one */
+    private fun clearSnapHighlight() {
+        if (!snapHighlightVisible) return
+        snapHighlightVisible = false
+        snapProvider?.clearHighlight()
+    }
+
+    /** Called when the page changes or its view is dropped: a lookup of the old page is never applied */
+    fun onPageChanged() {
+        invalidateSnap()
+        clearSnapHighlight()
+        resetTapStreak()
+        startMovementWithTapSpeed = false
+    }
+
+    private fun resetTapStreak() {
+        tapStreak = 0
+        lastTapTime = 0L
     }
 
     /**
@@ -213,6 +296,10 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
         surface.removeCallbacks(longPressRunnable)
         surface.removeCallbacks(cursorUpdateRunnable)
         surface.removeCallbacks(startMovementRunnable)
+        invalidateSnap()
+        clearSnapHighlight()
+        resetTapStreak()
+        startMovementWithTapSpeed = false
         endPress(cancel = true)
         grabMode = false
         scroller.cancelScrollHack()
@@ -251,6 +338,7 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
         cursorDirection.set(newX, newY)
         if (newX == 0f && newY == 0f) {
             surface.removeCallbacks(startMovementRunnable)
+            startMovementWithTapSpeed = false
             if (wasMoving) {
                 // the next frame ends the loop and schedules the hiding
                 cursorSpeed = 0f
@@ -260,23 +348,157 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
         }
         if (!wasMoving) {
             surface.removeCallbacks(startMovementRunnable)
-            if (discrete && !(grabMode && grabScrolls) && applyStep(newX, newY)) {
-                // a tap is one step; only a held key starts to accelerate
+            if (discrete && !(grabMode && grabScrolls) && !dpadCenterPressed) {
+                val provider = snapProvider
+                if (provider != null && !grabMode) {
+                    //a tap may jump to the next interactive element; without one it takes its step
+                    requestSnap(provider, newX, newY)
+                } else {
+                    if (applyStep(newX, newY)) {
+                        // a tap is one step; only a held key starts to accelerate
+                        surface.postDelayed(startMovementRunnable, CURSOR_STEP_HOLD_DELAY)
+                    } else {
+                        startMovement()
+                    }
+                }
+            } else if (discrete && !(grabMode && grabScrolls) && applyStep(newX, newY)) {
                 surface.postDelayed(startMovementRunnable, CURSOR_STEP_HOLD_DELAY)
             } else {
+                startMovement()
+            }
+        } else if (snapPending && (newX != snapDirectionX || newY != snapDirectionY)) {
+            //a new direction while a snap lookup is in flight: look it up anew or start moving
+            val provider = snapProvider
+            if (discrete && provider != null && !grabMode && !dpadCenterPressed) {
+                requestSnap(provider, newX, newY)
+            } else {
+                invalidateSnap()
                 startMovement()
             }
         }
     }
 
+    /** Asks the page for the next interactive element in the direction of a D-pad press */
+    private fun requestSnap(provider: SnapProvider, directionX: Float, directionY: Float) {
+        invalidateSnap()
+        val seq = snapSeq
+        snapPending = true
+        snapDirectionX = directionX
+        snapDirectionY = directionY
+        snapPressedAt = SystemClock.uptimeMillis()
+        surface.postDelayed(snapFallbackRunnable, SNAP_TIMEOUT_MS)
+        provider.findTarget(directionX, directionY, cursorPosition.x, cursorPosition.y, maxSnapJumpPx()) { target ->
+            //some providers answer synchronously, others on a later main-loop turn
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                onSnapResult(seq, target)
+            } else {
+                surface.post { onSnapResult(seq, target) }
+            }
+        }
+    }
+
+    /** A snap is a short hop to a nearby control, not a teleport across the page */
+    private fun maxSnapJumpPx(): Float {
+        val step = Utils.D2P(context, AppContext.provideConfig().cursorStepDp.toFloat())
+        val shortSide = minOf(surface.width, surface.height).toFloat()
+        val stepLimit = step * SNAP_MAX_JUMP_STEPS
+        return if (shortSide > 0f) minOf(stepLimit, shortSide * SNAP_MAX_JUMP_SCREEN_FRACTION) else stepLimit
+    }
+
+    private fun onSnapTimeout(seq: Int) {
+        if (!snapPending || seq != snapSeq) return
+        snapPending = false
+        //the page may finish the lookup later and highlight a target: the highlight is not wanted
+        snapHighlightVisible = false
+        snapProvider?.clearHighlight()
+        finishSnap(null)
+    }
+
+    private fun onSnapResult(seq: Int, target: PointF?) {
+        if (!snapPending || seq != snapSeq) return
+        snapPending = false
+        surface.removeCallbacks(snapFallbackRunnable)
+        finishSnap(target)
+    }
+
+    private fun finishSnap(target: PointF?) {
+        val width = surface.width
+        val height = surface.height
+        if (target != null && width > 0 && height > 0 && !grabMode) {
+            val tx = bound(target.x, 0f, (width - 1).toFloat())
+            val ty = bound(target.y, 0f, (height - 1).toFloat())
+            val fromX = cursorPosition.x
+            val fromY = cursorPosition.y
+            cursorPosition.set(tx, ty)
+            snapHighlightVisible = true
+            //the jump is not a step: a held key starts moving on at the speed of an ordinary step
+            lastStepPx = Utils.D2P(context, AppContext.provideConfig().cursorStepDp.toFloat())
+            //a snap is not a repeated tap of the cursor step
+            resetTapStreak()
+            flushPendingPress(fromX, fromY)
+            pointer.move(cursorPosition.x, cursorPosition.y, dpadCenterPressed)
+            val wasHidden = isCursorDisappear
+            if (wasHidden) {
+                animateAppearing()
+            } else {
+                lastCursorUpdate = SystemClock.uptimeMillis()
+                scheduleCursorHide()
+                surface.invalidate()
+            }
+            startMovementWithTapSpeed = true
+            //a held direction goes on moving from the target after the hold delay
+            if (cursorDirection.x != 0f || cursorDirection.y != 0f) {
+                val elapsed = SystemClock.uptimeMillis() - snapPressedAt
+                val delay = (CURSOR_STEP_HOLD_DELAY - elapsed).coerceAtLeast(0L)
+                surface.removeCallbacks(startMovementRunnable)
+                surface.postDelayed(startMovementRunnable, delay)
+            }
+            return
+        }
+        //no interactive element: the press takes its ordinary step
+        snapHighlightVisible = false
+        val dirX = snapDirectionX
+        val dirY = snapDirectionY
+        if (applyStep(dirX, dirY)) {
+            startMovementWithTapSpeed = true
+            //only a direction still held starts to accelerate
+            if (cursorDirection.x != 0f || cursorDirection.y != 0f) {
+                val elapsed = SystemClock.uptimeMillis() - snapPressedAt
+                val delay = (CURSOR_STEP_HOLD_DELAY - elapsed).coerceAtLeast(0L)
+                surface.removeCallbacks(startMovementRunnable)
+                surface.postDelayed(startMovementRunnable, delay)
+            }
+        } else if (cursorDirection.x != 0f || cursorDirection.y != 0f) {
+            startMovement()
+        }
+    }
+
     /** Moves the cursor one step along the direction; true if it moved */
     private fun applyStep(directionX: Float, directionY: Float): Boolean {
-        val step = Utils.D2P(context, AppContext.provideConfig().cursorStepDp.toFloat())
+        invalidateSnap()
+        val baseStep = Utils.D2P(context, AppContext.provideConfig().cursorStepDp.toFloat())
         val length = hypot(directionX, directionY)
-        if (step <= 0f || length == 0f) return false
+        if (baseStep <= 0f || length == 0f) return false
+        val nx = directionX / length
+        val ny = directionY / length
+        //consecutive taps in the same direction go farther (a pause starts the plain step again)
+        val now = SystemClock.uptimeMillis()
+        val sameDirection = tapStreak > 0 && nx * lastTapDx + ny * lastTapDy > 0.7f
+        if (!grabMode && sameDirection && now - lastTapTime <= TAP_STREAK_TIMEOUT_MS) {
+            tapStreak = (tapStreak + 1).coerceAtMost(MAX_TAP_STREAK)
+        } else {
+            tapStreak = 1
+        }
+        lastTapTime = now
+        lastTapDx = nx
+        lastTapDy = ny
+        val streakMultiplier = 1f + TAP_STREAK_ACCELERATION * (tapStreak - 1)
+        val step = baseStep * streakMultiplier
+        lastStepPx = step
+        clearSnapHighlight()
         val fromX = cursorPosition.x
         val fromY = cursorPosition.y
-        cursorPosition.offset(directionX / length * step, directionY / length * step)
+        cursorPosition.offset(nx * step, ny * step)
         cursorPosition.x = bound(cursorPosition.x, 0f, (surface.width - 1).toFloat())
         cursorPosition.y = bound(cursorPosition.y, 0f, (surface.height - 1).toFloat())
         if (cursorPosition.x == fromX && cursorPosition.y == fromY) return false
@@ -296,7 +518,17 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
 
     /** Starts the continuous movement of the cursor along [cursorDirection] */
     private fun startMovement() {
+        invalidateSnap()
+        clearSnapHighlight()
         lastCursorUpdate = SystemClock.uptimeMillis()
+        if (startMovementWithTapSpeed && cursorSpeed <= 0f) {
+            //a held direction starts at the speed of its step, not from a dead stop
+            val cfg = AppContext.provideConfig()
+            val speedCap = maxSpeedBaselinePx * (cfg.cursorMaxSpeedPercent / 100f)
+            cursorSpeed = (lastStepPx * TAP_LAUNCH_SPEED_FACTOR).coerceAtMost(speedCap)
+        }
+        startMovementWithTapSpeed = false
+        resetTapStreak()
         surface.removeCallbacks(cursorUpdateRunnable)
         surface.post(cursorUpdateRunnable)
     }
@@ -324,6 +556,8 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
                         // click, not only show the cursor, or it looks like a dead key on a video page
                         if (isCursorDisappear) animateAppearing()
                         if (!dpadCenterPressed) {
+                            clearSnapHighlight()
+                            invalidateSnap()
                             startPress()
                             surface.postInvalidate()
                             surface.postDelayed(longPressRunnable, LONG_PRESS_TIMEOUT)
@@ -386,6 +620,11 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
     /** Turns the grab mode on, see [grabMode] */
     fun goToGrabMode() {
         if (grabMode) return
+        // a snap lookup or highlight of the page is not part of the grab
+        invalidateSnap()
+        clearSnapHighlight()
+        resetTapStreak()
+        startMovementWithTapSpeed = false
         // a press of the click key in flight belongs to a click, not to the grab
         surface.removeCallbacks(longPressRunnable)
         endPress(cancel = true)
@@ -425,7 +664,8 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
             }
             val cfg = AppContext.provideConfig()
             val speedCap = maxSpeedBaselinePx * (cfg.cursorMaxSpeedPercent / 100f)
-            val acceleration = 0.05f * (cfg.cursorAccelerationPercent / 100f) * dTime
+            val acceleration = 0.05f * accelerationScreenScale *
+                (cfg.cursorAccelerationPercent / 100f) * dTime
             cursorSpeed = (cursorSpeed + acceleration).coerceAtMost(speedCap)
             // each axis reaches the cap together with the speed, as when the axes were apart
             val speedX = cursorDirection.x * cursorSpeed
@@ -514,6 +754,8 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
     }
 
     fun hideCursor() {
+        invalidateSnap()
+        clearSnapHighlight()
         // the drag of the edges must not stay in the page while the cursor is away
         scroller.cancelScrollHack()
         if (grabMode) {
@@ -530,6 +772,21 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
         private const val CURSOR_DISAPPEAR_TIMEOUT = 5000
         /** How long a direction key must stay held before a step turns into continuous movement */
         private const val CURSOR_STEP_HOLD_DELAY = 350L
+        /** How long a snap lookup of the page may take; after it the press falls back to its step */
+        private const val SNAP_TIMEOUT_MS = 160L
+        /** A snap jumps at most this many cursor steps ... */
+        private const val SNAP_MAX_JUMP_STEPS = 6f
+        /** ... and at most this part of the shorter side of the surface */
+        private const val SNAP_MAX_JUMP_SCREEN_FRACTION = 0.10f
+        /** Consecutive taps further apart start the step over */
+        private const val TAP_STREAK_TIMEOUT_MS = 300L
+        private const val MAX_TAP_STREAK = 5
+        /** Each tap after the first goes this much farther, up to 2.2 times the step */
+        private const val TAP_STREAK_ACCELERATION = 0.3f
+        /** A held key that starts moving on keeps a part of the speed of its step */
+        private const val TAP_LAUNCH_SPEED_FACTOR = 0.35f
+        /** Speed baseline (pixels per frame) of a 1920 px wide screen with speed 100% */
+        private const val REFERENCE_SPEED_BASELINE_PX = 1920f / 25f
         //100ms more to let underlying view handle long press first
         //idea to let geckoview handle long press first (and receive ContentDelegate.onContextMenu callback)
         //and if it doesn't handle it, then we handle it as long press

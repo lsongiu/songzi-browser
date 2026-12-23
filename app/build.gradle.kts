@@ -14,8 +14,8 @@ android {
 
     defaultConfig {
         applicationId = "com.liusong.tvbrowser"
-        versionCode = 83
-        versionName = "3.0.5"
+        versionCode = 84
+        versionName = "3.0.6"
     }
 
     signingConfigs {
@@ -60,7 +60,7 @@ android {
         create("generic") {
             dimension = "appstore"
             isDefault = true
-            buildConfigField("Boolean", "BUILT_IN_AUTO_UPDATE", "false")
+            buildConfigField("Boolean", "BUILT_IN_AUTO_UPDATE", "true")
             buildConfigField("String", "WEB_ENGINE_CLASS",
                 "\"com.phlox.tvwebbrowser.webengine.webview.WebViewWebEngine\"")
             pictureInPicture(true)

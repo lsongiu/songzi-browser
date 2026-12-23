@@ -530,6 +530,8 @@ open class MainActivity : AppCompatActivity(), BrowserShell.Host {
             autoUpdateModel.checkUpdate(false){
                 if (autoUpdateModel.updateChecker.hasUpdate()) {
                     autoUpdateModel.showUpdateDialogIfNeeded(this@MainActivity)
+                } else {
+                    autoUpdateModel.markCheckedNow()
                 }
             }
         }

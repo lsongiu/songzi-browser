@@ -1167,8 +1167,10 @@ class SettingsNavigator(
             val rows = ArrayList<Row>()
             val updates = updates
             if (store.autoCheckUpdates && updates?.newVersion != null) {
+                val subtitle = if (updates.channels.isNotEmpty())
+                    context.getString(R.string.settings_channel_s, store.updateChannel) else null
                 rows += Row.Action(Key.UPDATE, context.getString(R.string.settings_new_version_s, updates.newVersion),
-                    context.getString(R.string.settings_channel_s, store.updateChannel), string(R.string.update))
+                    subtitle, string(R.string.update))
             }
             rows += Row.Toggle(Key.AUTO_UPDATE, string(R.string.auto_check_for_updates), null, store.autoCheckUpdates)
             val channels = updates?.channels.orEmpty()

@@ -614,7 +614,7 @@ class Config(val prefs: SharedPreferences, private val credentialsPrefs: SharedP
         }
 
     var autoCheckUpdates: Boolean
-        get() = prefs.getBoolean(AUTO_CHECK_UPDATES_KEY, false)
+        get() = prefs.getBoolean(AUTO_CHECK_UPDATES_KEY, true)
         set(value) {
             prefs.edit().putBoolean(AUTO_CHECK_UPDATES_KEY, value).apply()
         }

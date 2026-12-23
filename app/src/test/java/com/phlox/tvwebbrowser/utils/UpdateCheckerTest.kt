@@ -1,6 +1,8 @@
 package com.phlox.tvwebbrowser.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -73,5 +75,52 @@ class UpdateCheckerTest {
         assertEquals(0, result.latestVersionCode)
         assertEquals("", result.url)
         assertEquals(listOf("release", "beta"), result.availableChannels.toList())
+    }
+
+    @Test
+    fun versionNamesCompareByNumber() {
+        assertEquals(UpdateChecker.versionNameToVersionCode("3.0.5.4"), UpdateChecker.versionNameToVersionCode("songzi-v3.0.5.4"))
+        assertTrue(UpdateChecker.versionNameToVersionCode("3.0.5.5") > UpdateChecker.versionNameToVersionCode("3.0.5"))
+        assertTrue(UpdateChecker.versionNameToVersionCode("3.0.10") > UpdateChecker.versionNameToVersionCode("3.0.9"))
+        assertFalse(UpdateChecker.versionNameToVersionCode("3.0.5") > UpdateChecker.versionNameToVersionCode("3.0.5.0"))
+    }
+
+    @Test
+    fun giteeReleaseGivesVersionNotesAndApkAsset() {
+        val release = """
+            {
+              "tag_name": "songzi-v3.0.5.5",
+              "name": "松子浏览器 v3.0.5.5",
+              "body": "## 自动升级\n\n- 支持 Gitee 自动检查更新\n",
+              "assets": [
+                { "name": "songzi-v3.0.5.5.zip", "browser_download_url": "https://example.com/source.zip" },
+                { "name": "songzi-browser-v3.0.5.5-release.apk", "browser_download_url": "https://example.com/app.apk" }
+              ]
+            }
+        """.trimIndent()
+        val checker = UpdateChecker(UpdateChecker.versionNameToVersionCode("3.0.5.4"), "webview")
+        val result = checker.parseGiteeRelease(release)
+        assertEquals("v3.0.5.5", result.latestVersionName)
+        assertEquals("https://example.com/app.apk", result.url)
+        assertEquals("<b>自动升级</b><br><br>• 支持 Gitee 自动检查更新",
+            result.changelog.first().changes)
+        checker.versionCheckResult = result
+        assertTrue(checker.hasUpdate())
+    }
+
+    @Test
+    fun giteeReleaseWithoutApkIsNoUpdate() {
+        val release = """
+            {
+              "tag_name": "songzi-v3.0.5.5",
+              "body": "changes",
+              "assets": [
+                { "name": "songzi-v3.0.5.5.zip", "browser_download_url": "https://example.com/source.zip" }
+              ]
+            }
+        """.trimIndent()
+        val checker = UpdateChecker(UpdateChecker.versionNameToVersionCode("3.0.5.4"), "webview")
+        checker.versionCheckResult = checker.parseGiteeRelease(release)
+        assertFalse(checker.hasUpdate())
     }
 }

@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Build
 import android.text.Html
 import android.view.LayoutInflater
-import android.webkit.MimeTypeMap
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
@@ -19,6 +18,7 @@ import com.phlox.tvwebbrowser.databinding.DialogUpdateDownloadBinding
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -48,6 +48,70 @@ class UpdateChecker(val currentVersionCode: Int, val variant: String) {
         } finally {
             urlConnection.disconnect()
         }
+    }
+
+    /** Checks the latest release of the Gitee repository, the source of the app's updates */
+    fun checkGiteeLatestRelease(apiUrl: String) {
+        val connection = AppProxy.open(URL(apiUrl)) as HttpURLConnection
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("User-Agent", "songzi-browser")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("HTTP ${connection.responseCode}")
+            }
+            val content = connection.inputStream.bufferedReader().use { it.readText() }
+            versionCheckResult = parseGiteeRelease(content)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Reads the answer of `releases/latest` of the Gitee API */
+    @VisibleForTesting
+    fun parseGiteeRelease(content: String): UpdateCheckResult {
+        val json = JSONObject(content)
+        val tagName = json.optString("tag_name")
+        val versionName = VERSION_IN_TEXT.find(tagName)?.groupValues?.get(1)
+            ?: VERSION_IN_TEXT.find(json.optString("name"))?.groupValues?.get(1) ?: ""
+        val versionCode = versionNameToVersionCode(versionName)
+        var url = ""
+        val assets = json.optJSONArray("assets")
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val asset = assets.getJSONObject(i)
+                val name = asset.optString("name")
+                if (!name.endsWith(".apk", ignoreCase = true)) continue
+                val assetUrl = asset.optString("browser_download_url")
+                if (assetUrl.isEmpty()) continue
+                //the APK of the app, not an APK of another asset
+                if (url.isEmpty() || name.startsWith("songzi-browser")) url = assetUrl
+            }
+        }
+        val displayName = if (versionName.isEmpty()) tagName else "v$versionName"
+        val changelog = arrayListOf(ChangelogEntry(versionCode, displayName, markdownToHtml(json.optString("body"))))
+        return UpdateCheckResult(if (url.isEmpty()) 0 else versionCode, displayName, "Gitee", url, changelog, emptyArray())
+    }
+
+    /** Turns the Markdown of a release into the simple HTML the update dialog shows */
+    private fun markdownToHtml(markdown: String): String {
+        val html = StringBuilder()
+        val lines = markdown.lines().map { it.trim() }.dropLastWhile { it.isEmpty() }
+        for (line in lines) {
+            if (line.isEmpty()) {
+                html.append("<br>")
+                continue
+            }
+            var text = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            val heading = text.startsWith("#")
+            if (heading) text = text.trimStart('#').trimStart()
+            text = text.replace(BOLD_REGEX, "<b>$1</b>").replace("`", "")
+            if (text.startsWith("- ") || text.startsWith("* ")) text = "• " + text.substring(2)
+            if (heading) text = "<b>$text</b>"
+            html.append(text).append("<br>")
+        }
+        return html.toString().removeSuffix("<br>")
     }
 
     /**
@@ -143,6 +207,8 @@ class UpdateChecker(val currentVersionCode: Int, val variant: String) {
             try {
                 val url = URL(update.url)
                 connection = AppProxy.open(url) as HttpURLConnection
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
                 connection.connect()
 
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) {
@@ -202,13 +268,12 @@ class UpdateChecker(val currentVersionCode: Int, val variant: String) {
 
         if (!downloaded) return
 
-        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(downloadedFile.extension)
         val apkURI = FileProvider.getUriForFile(
                 context,
                 context.applicationContext.packageName + ".provider", downloadedFile)
 
-        val install = Intent(Intent.ACTION_INSTALL_PACKAGE)
-        install.setDataAndType(apkURI, mimeType)
+        val install = Intent(Intent.ACTION_VIEW)
+        install.setDataAndType(apkURI, APK_MIME_TYPE)
         install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -227,6 +292,23 @@ class UpdateChecker(val currentVersionCode: Int, val variant: String) {
         /** The variant that has the app id of the versions knowing no variants: the APKs of a channel are its ones */
         const val CHANNEL_APKS_VARIANT = "geckoExcluded"
         private const val UPDATE_APK_FILE_NAME = "update.apk"
+        private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+        private val VERSION_IN_TEXT = Regex("""v?(\d+(?:\.\d+)+)""")
+        private val BOLD_REGEX = Regex("""\*\*(.+?)\*\*""")
+
+        /**
+         * Compares version names of the releases (3.0.5.4) by number: the code of the version file and
+         * the version code of the app were not raised with each release
+         */
+        fun versionNameToVersionCode(versionName: String): Int {
+            val match = VERSION_IN_TEXT.find(versionName) ?: return 0
+            val parts = match.groupValues[1].split('.').map { it.toIntOrNull() ?: 0 }
+            var code = 0
+            for (i in 0 until 4) {
+                code = code * 100 + parts.getOrElse(i) { 0 }.coerceIn(0, 99)
+            }
+            return code
+        }
         fun clearTempFilesIfAny(context: Context) {
             var tempFile = File(context.cacheDir, UPDATE_APK_FILE_NAME)
             if (tempFile.exists()) {

@@ -22,7 +22,7 @@ import java.util.*
 class AutoUpdateModel: ActiveModel() {
     val config = AppContext.provideConfig()
     var needToShowUpdateDlgAgain: Boolean = false
-    val updateChecker = UpdateChecker(BuildConfig.VERSION_CODE, "webview")
+    val updateChecker = UpdateChecker(UpdateChecker.versionNameToVersionCode(BuildConfig.VERSION_NAME), "webview")
     var lastUpdateNotificationTime: Calendar
     var needAutoCheckUpdates: Boolean
         get() = config.autoCheckUpdates && BuildConfig.BUILT_IN_AUTO_UPDATE
@@ -31,21 +31,28 @@ class AutoUpdateModel: ActiveModel() {
     init {
         lastUpdateNotificationTime = if (config.prefs.contains(Config.LAST_UPDATE_USER_NOTIFICATION_TIME_KEY))
             Calendar.getInstance().apply { timeInMillis = config.prefs.getLong(Config.LAST_UPDATE_USER_NOTIFICATION_TIME_KEY, 0) } else
-            Calendar.getInstance()
+            Calendar.getInstance().apply { timeInMillis = 0 }
     }
 
     fun checkUpdate(force: Boolean, onDoneCallback: () -> Unit) = modelScope.launch(Dispatchers.Main) {
         if (updateChecker.versionCheckResult == null || force) {
             launch(Dispatchers.IO) {
                 try {
-                    updateChecker.check("https://raw.githubusercontent.com/truefedex/tv-bro/master/latest_version.json",
-                        arrayOf(config.updateChannel))
+                    updateChecker.checkGiteeLatestRelease(GITEE_RELEASE_API_URL)
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
             }.join()
         }
         onDoneCallback()
+    }
+
+    /** Records that the releases were checked today, so that the app does not ask again before tomorrow */
+    fun markCheckedNow() {
+        lastUpdateNotificationTime = Calendar.getInstance()
+        config.prefs.edit()
+            .putLong(Config.LAST_UPDATE_USER_NOTIFICATION_TIME_KEY, lastUpdateNotificationTime.timeInMillis)
+            .apply()
     }
 
     fun showUpdateDialogIfNeeded(activity: MainActivity, force: Boolean = false) {
@@ -56,10 +63,7 @@ class AutoUpdateModel: ActiveModel() {
         if (!updateChecker.hasUpdate()) {
             throw IllegalStateException()
         }
-        lastUpdateNotificationTime = now
-        config.prefs.edit()
-            .putLong(Config.LAST_UPDATE_USER_NOTIFICATION_TIME_KEY, lastUpdateNotificationTime.timeInMillis)
-            .apply()
+        markCheckedNow()
 
         updateChecker.showUpdateDialog(activity, object : UpdateChecker.DialogCallback {
             override fun download() {
@@ -118,5 +122,10 @@ class AutoUpdateModel: ActiveModel() {
 
     fun saveAutoCheckUpdates(need: Boolean) {
         config.autoCheckUpdates = need
+    }
+
+    companion object {
+        private const val GITEE_RELEASE_API_URL =
+            "https://gitee.com/api/v5/repos/lsongiu/songzi-tv-browser/releases/latest"
     }
 }

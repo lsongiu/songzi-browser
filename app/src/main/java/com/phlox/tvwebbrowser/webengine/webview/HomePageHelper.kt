@@ -39,7 +39,18 @@ object HomePageHelper {
     fun getWebResourceResponseFromAssets(context: Context, path: String): WebResourceResponse? {
         return try {
             val inputStream = context.assets.open(path)
-            val mimeType = URLConnection.guessContentTypeFromName(path) ?: "application/octet-stream"
+            val lower = path.lowercase()
+            val mimeType = when {
+                lower.endsWith(".html") || lower.endsWith(".htm") -> "text/html"
+                lower.endsWith(".js") -> "application/javascript"
+                lower.endsWith(".css") -> "text/css"
+                lower.endsWith(".svg") -> "image/svg+xml"
+                lower.endsWith(".png") -> "image/png"
+                lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
+                lower.endsWith(".webp") -> "image/webp"
+                lower.endsWith(".json") -> "application/json"
+                else -> URLConnection.guessContentTypeFromName(path) ?: "application/octet-stream"
+            }
             WebResourceResponse(mimeType, "UTF-8", inputStream)
         } catch (e: IOException) {
             null

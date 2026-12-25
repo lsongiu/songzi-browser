@@ -202,8 +202,7 @@ function applySearchEngine(engine, searchEngineUrl, notifyTVBro) {
 
     var iconUrl = "";
     if (engine == "custom") {
-        var urlOrigin = new URL(searchEngineUrl.replace("[query]", "")).origin;
-        iconUrl = "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=120&url=" + urlOrigin;
+        iconUrl = "favicons/custom.png";
     } else {
         iconUrl = "favicons/" + engine + ".png";
     }

@@ -110,6 +110,7 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
     private val mediaControls = WebViewMediaControls(this, { callback.onMediaStateChanged(it) },
         { callback.onPageVideosChanged(it) }, { callback.onMediaVideoChanged(it) })
     private val elementHiding = WebViewElementHiding(this) { requestPageUrl ?: currentOriginalUrl }
+    private val siteCompat = WebViewSiteCompat(this)
 
     init {
         //Widevine of sites that ask for more than the L3 of WebView
@@ -393,23 +394,32 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val currentPageUrl = currentOriginalUrl
                 val requestUrl = request.url.toString()
-                val onHomePage = currentPageUrl != null && currentPageUrl.toString().startsWith(
-                    Config.HOME_PAGE_URL, ignoreCase = true)
-                val homePageMainFrameRequest = request.isForMainFrame &&
-                    requestUrl.startsWith(Config.HOME_PAGE_URL)
-                val homePageRequest = requestUrl.startsWith(Config.HOME_PAGE_URL)
+                val homeBaseUrl = Config.HOME_PAGE_URL.removeSuffix("/")
+                fun isHomeUrl(url: String): Boolean =
+                    url.startsWith(Config.HOME_PAGE_URL) || url == homeBaseUrl ||
+                        url.startsWith("$homeBaseUrl?") || url.startsWith("$homeBaseUrl#")
+                val onHomePage = currentPageUrl != null && isHomeUrl(currentPageUrl.toString())
+                val homePageRequest = isHomeUrl(requestUrl)
 
-                if (onHomePage || homePageMainFrameRequest) {
+                if (onHomePage || homePageRequest) {
                     // When navigating back/forward to the home page, currentPageUrl still points to
                     // the previous page — HomePageHelper sub-resource interception still applies,
-                    // and a main-frame request to HOME_PAGE_URL must be served locally too.
+                    // and any request to HOME_PAGE_URL must be served locally too.
                     HomePageHelper.shouldInterceptRequest(view, request)?.let {
                         return it
                     }
                     if (homePageRequest) {
-                        var relativePath = requestUrl.substring(Config.HOME_PAGE_URL.length)
+                        var relativePath = if (requestUrl.startsWith(Config.HOME_PAGE_URL)) {
+                            requestUrl.substring(Config.HOME_PAGE_URL.length)
+                        } else {
+                            ""
+                        }
+                        relativePath = relativePath.substringBefore('?').substringBefore('#')
                         if (relativePath.isEmpty() || relativePath == "/") {
                             relativePath = "index.html"
+                        }
+                        if (relativePath == "api" || relativePath.startsWith("api?")) {
+                            HomePageApiProxy.handle(request)?.let { return it }
                         }
                         val assetsPath = "pages/home/$relativePath"
                         val response = HomePageHelper.getWebResourceResponseFromAssets(view.context, assetsPath)
@@ -422,6 +432,8 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
                         return response ?: super.shouldInterceptRequest(view, request)
                     }
                 }
+
+                siteCompat.shouldInterceptRequest(view, request)?.let { return it }
 
                 //every tab asks, also one in the background (its callbacks are not set then)
                 val blocker = WebEngineFactory.adBlocker ?: return super.shouldInterceptRequest(view, request)
@@ -445,7 +457,13 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
                 requestPageUrl = currentOriginalUrl
                 mediaControls.onPageStarted()
                 elementHiding.onPageStarted()
+                siteCompat.onPageStarted()
                 callback.onPageStarted(url)
+            }
+
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                super.onPageCommitVisible(view, url)
+                siteCompat.onPageCommitVisible()
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -460,6 +478,7 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
                 evaluateJavascript(getGenericJSInjects() + "\n;" + navigationModeSyncScript(), null)
                 mediaControls.onPageFinished()
                 elementHiding.onPageFinished()
+                siteCompat.onPageFinished()
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -630,7 +649,8 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
      * Pages load as on a desktop computer or as on a phone, with the [userAgent] in place of the one of the view
      * if not null; takes effect with the next load
      */
-    fun setSiteView(desktop: Boolean, userAgent: String?) = desktopView.apply(desktop, userAgent)
+    fun setSiteView(desktop: Boolean, userAgent: String?, iqiyiLegacy: Boolean = false) =
+        desktopView.apply(desktop, userAgent, iqiyiLegacy)
 
     override fun loadUrl(url: String) {
         when {

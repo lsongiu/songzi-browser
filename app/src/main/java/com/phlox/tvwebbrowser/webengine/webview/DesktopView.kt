@@ -23,14 +23,14 @@ internal class DesktopView(private val webView: WebView) {
      * @param userAgent the User-Agent the user chose in place of the one of the view, null for the one of the
      * view. The client hints still follow the view: WebView can not be told to drop them once they were set.
      */
-    fun apply(desktop: Boolean, userAgent: String?) {
+    fun apply(desktop: Boolean, userAgent: String?, iqiyiLegacy: Boolean = false) {
         val settings = webView.settings
         //the metadata of the system is kept before the User-Agent changes, which may change what WebView gives
         val metadataSupported = WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)
         val system = if (!metadataSupported) null else systemUserAgentMetadata
             ?: WebSettingsCompat.getUserAgentMetadata(settings).also { systemUserAgentMetadata = it }
         //null gives the system User-Agent back
-        settings.userAgentString = userAgent ?: if (desktop) DesktopUserAgent.from(systemUserAgent(webView)) else null
+        settings.userAgentString = userAgent ?: if (desktop) DesktopUserAgent.from(systemUserAgent(webView), iqiyiLegacy) else null
         if (system != null) {
             WebSettingsCompat.setUserAgentMetadata(settings, if (desktop) desktopMetadata(system) else system)
         }
@@ -111,6 +111,19 @@ internal object DesktopUserAgent {
     private val CHROME_VERSION = Regex("""Chrome/(\d+)""")
     private const val WEBVIEW_BRAND = "Android WebView"
     private const val CHROME_BRAND = "Google Chrome"
+    /** 爱奇艺新版播放页要求较新的 WebView；旧 WebView（Chrome < 80）统一用 Chrome 70 UA 拿到经典播放页 */
+    private const val IQIYI_OLD_WEBVIEW_MAX_MAJOR = 80
+    private const val IQIYI_LEGACY_MAJOR = "70"
+
+    /** 爱奇艺的播放页（/v_）在旧 WebView 上使用经典页面；首页等其他路径保持原样 */
+    fun legacyForIqiyi(url: String?): Boolean {
+        if (url == null) return false
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        val isIqiyi = host == "iqiyi.com" || host.endsWith(".iqiyi.com") ||
+            host == "qiyi.com" || host.endsWith(".qiyi.com")
+        return isIqiyi && uri.path != null && uri.path.startsWith("/v_")
+    }
 
     /**
      * The brands of the client hints (`Sec-CH-UA`, `navigator.userAgentData`) for the desktop view: those of
@@ -123,9 +136,13 @@ internal object DesktopUserAgent {
             else it
         }
 
-    fun from(systemUserAgent: String): String {
-        val major = CHROME_VERSION.find(systemUserAgent)?.groupValues?.get(1)
+    fun from(systemUserAgent: String, iqiyiLegacy: Boolean = false): String {
+        var major = CHROME_VERSION.find(systemUserAgent)?.groupValues?.get(1)
         if (major != null) {
+            val number = major.toIntOrNull()
+            if (iqiyiLegacy && number != null && number < IQIYI_OLD_WEBVIEW_MAX_MAJOR) {
+                major = IQIYI_LEGACY_MAJOR
+            }
             return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/$major.0.0.0 Safari/537.36"
         }

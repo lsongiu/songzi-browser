@@ -103,6 +103,8 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
     private var appliedDesktopView = false
     /** The User-Agent of the user the WebView has: none on pages that need the mobile view */
     private var appliedUserAgent: String? = null
+    /** The page got the legacy-compatible desktop User-Agent (爱奇艺旧内核) */
+    private var appliedIqiyiLegacy = false
     /** The view was corrected when a page started, so the page loaded again */
     private var siteViewCorrected = false
 
@@ -128,10 +130,12 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
         val mobilePage = MobileViewPages.matches(url)
         val desktop = hostDesktopView && !mobilePage
         val userAgent = if (mobilePage) null else userAgentOverride
-        if (desktop == appliedDesktopView && userAgent == appliedUserAgent) return false
+        val iqiyiLegacy = desktop && DesktopUserAgent.legacyForIqiyi(url)
+        if (desktop == appliedDesktopView && userAgent == appliedUserAgent && iqiyiLegacy == appliedIqiyiLegacy) return false
         appliedDesktopView = desktop
         appliedUserAgent = userAgent
-        webView?.setSiteView(desktop, userAgent)
+        appliedIqiyiLegacy = iqiyiLegacy
+        webView?.setSiteView(desktop, userAgent, iqiyiLegacy)
         applyPointerMode()
         return true
     }
@@ -211,7 +215,7 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
         if (webView == null) {
             val webView = WebViewEx(activityContext, webViewCallback, jsInterface)
             webView.setVirtualCursorMode(virtualCursorMode)
-            if (appliedDesktopView || appliedUserAgent != null) webView.setSiteView(appliedDesktopView, appliedUserAgent)
+            if (appliedDesktopView || appliedUserAgent != null) webView.setSiteView(appliedDesktopView, appliedUserAgent, appliedIqiyiLegacy)
             cursorLayout = CursorLayout(activityContext).apply {
                 addView(webView)
                 cursorEnabled = virtualCursorMode

@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>爱奇艺 TV</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #070a10;
+            --panel: #101827;
+            --panel-soft: #0c1320;
+            --line: #223047;
+            --text: #f2f5fa;
+            --muted: #93a1b8;
+            --accent: #22c55e;
+            --accent-soft: rgba(34, 197, 94, .16);
+            --accent-strong: #00c853;
+            --gold: #ffd166;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #070a10;
+            color: #f2f5fa;
+            color: var(--text);
+            font-family: 'Roboto', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            background:
+                radial-gradient(1100px 600px at 88% -12%, rgba(0, 200, 83, .20), rgba(0, 200, 83, 0) 62%),
+                radial-gradient(900px 520px at -6% 112%, rgba(79, 140, 255, .16), rgba(79, 140, 255, 0) 60%),
+                linear-gradient(155deg, #080c14 0%, #0b111c 48%, #06090e 100%);
+            background-color: #070a10;
+        }
+
+        .bg-glow {
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: .55;
+        }
+
+        .bg-glow-a {
+            width: 38vw;
+            height: 38vw;
+            right: -12vw;
+            top: -18vw;
+            background: radial-gradient(circle, rgba(0, 200, 83, .25) 0%, rgba(0, 200, 83, 0) 68%);
+        }
+
+        .bg-glow-b {
+            width: 34vw;
+            height: 34vw;
+            left: -14vw;
+            bottom: -20vw;
+            background: radial-gradient(circle, rgba(79, 140, 255, .20) 0%, rgba(79, 140, 255, 0) 70%);
+        }
+
+        #app {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            padding: 1.5vh 2.2vw 1.2vh;
+        }
+
+        body.overlay-open #app {
+            visibility: hidden;
+        }
+
+        .topbar {
+            flex: none;
+            display: flex;
+            align-items: center;
+            height: 8vh;
+            padding: 0 .2vw;
+        }
+
+        .brand {
+            flex: none;
+            display: flex;
+            align-items: center;
+            margin-right: 1.8vw;
+        }
+
+        .brand-logo {
+            position: relative;
+            width: 3.1vw;
+            height: 3.1vw;
+            border-radius: .9vw;
+            background: linear-gradient(135deg, #00e676 0%, #00b94f 55%, #0fd6a8 100%);
+            box-shadow: 0 .4vh 1.6vw rgba(0, 200, 83, .38);
+            margin-right: .7vw;
+            flex: none;
+        }
+
+        .brand-play {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 0;
+            height: 0;
+            margin-left: -.35vw;
+            margin-top: -.72vw;
+            border-top: .72vw solid transparent;
+            border-bottom: .72vw solid transparent;
+            border-left: 1.15vw solid #05150b;
+        }
+
+        .brand-name {
+            font-size: 2vw;
+            font-weight: 800;
+            letter-spacing: .04vw;
+            color: #ffffff;
+            white-space: nowrap;
+        }
+
+        .brand-tv {
+            margin-left: .55vw;
+            padding: .1vh .55vw;
+            border-radius: .45vw;
+            background: rgba(34, 197, 94, .18);
+            border: 1px solid rgba(34, 197, 94, .45);
+            color: #6ee7a0;
+            font-size: .95vw;
+            font-weight: 700;
+            letter-spacing: .1vw;
+        }
+
+        .tabs {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .tab {
+            position: relative;
+            flex: none;
+            background: rgba(255, 255, 255, .04);
+            color: #a9b6c9;
+            border: 2px solid transparent;
+            border-radius: 1.4vw;
+            padding: .8vh 1.35vw;
+            font-family: inherit;
+            font-size: 1.22vw;
+            font-weight: 600;
+            line-height: 1.2;
+            cursor: pointer;
+            white-space: nowrap;
+            outline: none;
+            transition: background .16s, color .16s, border-color .16s, box-shadow .16s;
+        }
+
+        .tab + .tab {
+            margin-left: .55vw;
+        }
+
+        .tab:hover, .tab:focus {
+            color: #ffffff;
+            background: rgba(255, 255, 255, .10);
+            border-color: rgba(34, 197, 94, .55);
+        }
+
+        .tab.active {
+            color: #04150b;
+            background: linear-gradient(135deg, #00e676 0%, #16d47a 55%, #2dd4bf 100%);
+            border-color: transparent;
+            font-weight: 800;
+            box-shadow: 0 .3vh 1.4vw rgba(0, 200, 83, .38);
+        }
+
+        .tab.active:hover, .tab.active:focus {
+            color: #04150b;
+            background: linear-gradient(135deg, #23f08a 0%, #2be08c 55%, #45e6d0 100%);
+            border-color: transparent;
+        }
+
+        .search {
+            flex: none;
+            display: flex;
+            align-items: center;
+        }
+
+        #search-input {
+            width: 15.5vw;
+            background: rgba(8, 13, 21, .86);
+            border: 2px solid #24324a;
+            border-radius: 1.4vw;
+            color: #f2f5fa;
+            font-size: 1.08vw;
+            font-family: inherit;
+            padding: .85vh 1vw;
+            margin-right: .5vw;
+            outline: none;
+            -webkit-user-select: text;
+            user-select: text;
+            transition: border-color .16s, background .16s;
+        }
+
+        #search-input:focus {
+            border-color: #22c55e;
+            background: #0b1320;
+        }
+
+        #search-input::placeholder {
+            color: #63728a;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, .05);
+            color: #e9eef7;
+            border: 2px solid #26344c;
+            border-radius: 1.3vw;
+            padding: .8vh 1.25vw;
+            font-family: inherit;
+            font-size: 1.05vw;
+            font-weight: 600;
+            line-height: 1.2;
+            cursor: pointer;
+            white-space: nowrap;
+            text-decoration: none;
+            outline: none;
+            transition: background .16s, border-color .16s, color .16s, box-shadow .16s;
+        }
+
+        .btn:hover, .btn:focus {
+            border-color: #22c55e;
+            background: #162236;
+            color: #ffffff;
+            box-shadow: 0 0 1.2vw rgba(34, 197, 94, .22);
+        }
+
+        .btn:active {
+            background: #1d2c44;
+        }
+
+        .btn:disabled {
+            opacity: .32;
+            cursor: default;
+            border-color: #26344c;
+            background: rgba(255, 255, 255, .04);
+            box-shadow: none;
+            color: #e9eef7;
+        }
+
+        .btn.primary {
+            color: #04150b;
+            font-weight: 800;
+            background: linear-gradient(135deg, #00e676 0%, #16d47a 60%, #2dd4bf 100%);
+            border-color: transparent;
+        }
+
+        .btn.primary:hover, .btn.primary:focus {
+            color: #04150b;
+            background: linear-gradient(135deg, #2ff08f 0%, #33e59a 60%, #4de6d3 100%);
+            border-color: transparent;
+            box-shadow: 0 .3vh 1.4vw rgba(0, 200, 83, .36);
+        }
+
+        .btn.ghost {
+            background: rgba(255, 255, 255, .03);
+            color: #b9c6d9;
+            border-color: #26344c;
+        }
+
+        .grid {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+            grid-gap: 1.3vh 1.1vw;
+            gap: 1.3vh 1.1vw;
+            padding-top: .4vh;
+        }
+
+        .card {
+            position: relative;
+            display: block;
+            min-height: 0;
+            height: 100%;
+            width: 100%;
+            padding: 0;
+            background: transparent;
+            color: inherit;
+            border: 2px solid transparent;
+            border-radius: .95vw;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
+            overflow: hidden;
+            outline: none;
+            transition: transform .16s, border-color .16s, box-shadow .16s;
+        }
+
+        .card:hover, .card:focus {
+            border-color: #22c55e;
+            box-shadow: 0 .6vh 1.8vw rgba(0, 0, 0, .45), 0 0 1.4vw rgba(34, 197, 94, .30);
+            transform: translateY(-.35vh);
+        }
+
+        .card-placeholder {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .poster {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            border-radius: .8vw;
+            overflow: hidden;
+            background: linear-gradient(160deg, #162033 0%, #0c1320 100%);
+        }
+
+        .poster img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .poster-fallback {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1vh .8vw;
+            text-align: center;
+            background:
+                radial-gradient(120px 120px at 80% 15%, rgba(0, 200, 83, .28), rgba(0, 200, 83, 0) 70%),
+                linear-gradient(160deg, #17243a 0%, #0b111c 100%);
+        }
+
+        .poster.no-image img {
+            display: none;
+        }
+
+        .poster.no-image .poster-fallback {
+            display: flex;
+        }
+
+        .fb-logo {
+            font-size: .9vw;
+            font-weight: 700;
+            letter-spacing: .12vw;
+            color: #6ee7a0;
+            margin-bottom: 1.2vh;
+        }
+
+        .fb-title {
+            font-size: 1.15vw;
+            font-weight: 700;
+            line-height: 1.4;
+            color: #e9eef7;
+            max-height: 5.6vh;
+            overflow: hidden;
+        }
+
+        .poster-shade {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 55%;
+            background: linear-gradient(to top, rgba(4, 7, 12, .96) 0%, rgba(4, 7, 12, .72) 48%, rgba(4, 7, 12, 0) 100%);
+            pointer-events: none;
+        }
+
+        .badge {
+            position: absolute;
+            top: .7vh;
+            left: .55vw;
+            max-width: 80%;
+            padding: .22vh .55vw;
+            border-radius: 1vw;
+            background: rgba(5, 9, 15, .76);
+            border: 1px solid rgba(255, 255, 255, .14);
+            color: #ffd166;
+            font-size: .88vw;
+            font-weight: 700;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-meta {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 2.6vh .75vw .85vh;
+            pointer-events: none;
+        }
+
+        .card-title {
+            font-size: 1.14vw;
+            font-weight: 700;
+            line-height: 1.3;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, .6);
+        }
+
+        .card-sub {
+            margin-top: .3vh;
+            font-size: .86vw;
+            line-height: 1.35;
+            color: #b7c5d9;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .is-skeleton {
+            pointer-events: none;
+            border-color: transparent;
+            box-shadow: none;
+            transform: none;
+        }
+
+        .sk-poster {
+            background: linear-gradient(100deg, #111a29 28%, #1c2a40 50%, #111a29 72%);
+            background-size: 220% 100%;
+            animation: shimmer 1.35s linear infinite;
+            border-radius: .8vw;
+            width: 100%;
+            height: 100%;
+        }
+
+        @keyframes shimmer {
+            from { background-position: 220% 0; }
+            to { background-position: -220% 0; }
+        }
+
+        .pager {
+            flex: none;
+            height: 5.2vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-top: .4vh;
+        }
+
+        .pager .btn + .page-info,
+        .pager .page-info + .btn {
+            margin-left: 1vw;
+        }
+
+        .page-info {
+            min-width: 9vw;
+            padding: .55vh 1.2vw;
+            border-radius: 1.2vw;
+            background: rgba(255, 255, 255, .05);
+            border: 1px solid rgba(255, 255, 255, .08);
+            font-size: 1.02vw;
+            color: #b7c5d9;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .status {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            z-index: 30;
+            display: none;
+            min-width: 22vw;
+            max-width: 62vw;
+            padding: 2vh 2.4vw;
+            border-radius: 1vw;
+            background: rgba(11, 16, 25, .96);
+            border: 2px solid #26344c;
+            box-shadow: 0 1.2vh 3vw rgba(0, 0, 0, .5);
+            text-align: center;
+            transform: translate(-50%, -50%);
+        }
+
+        .status.visible {
+            display: block;
+        }
+
+        .status-text {
+            font-size: 1.28vw;
+            line-height: 1.5;
+            color: #e9eef7;
+        }
+
+        .status.error {
+            border-color: rgba(245, 158, 11, .7);
+        }
+
+        .status.error .status-text {
+            color: #fcd34d;
+        }
+
+        .status-retry {
+            margin-top: 1.4vh;
+        }
+
+        .status.no-retry .status-retry {
+            display: none;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            padding: 1.6vh 2.2vw 1.4vh;
+            background: rgba(6, 9, 14, .97);
+            background-image:
+                radial-gradient(900px 480px at 92% -10%, rgba(0, 200, 83, .16), rgba(0, 200, 83, 0) 62%),
+                radial-gradient(800px 460px at -5% 110%, rgba(79, 140, 255, .13), rgba(79, 140, 255, 0) 60%);
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .overlay-head {
+            flex: none;
+            display: flex;
+            align-items: center;
+            height: 6.6vh;
+            margin-bottom: 1.2vh;
+        }
+
+        .ep-title-wrap {
+            flex: 1;
+            min-width: 0;
+            padding: 0 1vw;
+        }
+
+        .ep-title {
+            font-size: 1.65vw;
+            font-weight: 800;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ep-sub {
+            margin-top: .25vh;
+            font-size: .95vw;
+            color: #93a1b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ep-pager {
+            flex: none;
+            display: flex;
+            align-items: center;
+        }
+
+        .ep-pager .btn + .ep-pager-info,
+        .ep-pager .ep-pager-info + .btn {
+            margin-left: .7vw;
+        }
+
+        .ep-pager-info {
+            font-size: 1vw;
+            color: #b7c5d9;
+            white-space: nowrap;
+        }
+
+        .ep-grid {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(6, minmax(0, 1fr));
+            grid-gap: .95vh .85vw;
+            gap: .95vh .85vw;
+        }
+
+        .ep-btn {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #131d2e 0%, #0d1522 100%);
+            border: 2px solid #223047;
+            border-radius: .65vw;
+            color: #e6edf7;
+            font-family: inherit;
+            font-size: 1.12vw;
+            font-weight: 600;
+            padding: .5vh .6vw;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            outline: none;
+            transition: background .16s, border-color .16s, color .16s, box-shadow .16s, transform .16s;
+        }
+
+        .ep-btn:hover, .ep-btn:focus {
+            border-color: #22c55e;
+            background: linear-gradient(180deg, #18352a 0%, #10241d 100%);
+            color: #ffffff;
+            box-shadow: 0 0 1.2vw rgba(34, 197, 94, .26);
+            transform: translateY(-.2vh);
+        }
+
+        .ep-btn.is-skeleton {
+            background: linear-gradient(100deg, #111a29 28%, #1c2a40 50%, #111a29 72%);
+            background-size: 220% 100%;
+            animation: shimmer 1.35s linear infinite;
+            border-color: transparent;
+            pointer-events: none;
+        }
+
+        .ep-empty {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3vw;
+            color: #93a1b8;
+            text-align: center;
+            padding: 4vh 0;
+        }
+
+        @media (max-width: 700px), (max-height: 420px) {
+            #app {
+                padding: 8px;
+            }
+
+            .topbar {
+                height: 46px;
+            }
+
+            .brand {
+                margin-right: 8px;
+            }
+
+            .brand-logo {
+                width: 28px;
+                height: 28px;
+                border-radius: 8px;
+                margin-right: 6px;
+            }
+
+            .brand-play {
+                margin-left: -3px;
+                margin-top: -7px;
+                border-top: 7px solid transparent;
+                border-bottom: 7px solid transparent;
+                border-left: 11px solid #05150b;
+            }
+
+            .brand-name {
+                font-size: 16px;
+            }
+
+            .brand-tv {
+                display: none;
+            }
+
+            .tab {
+                font-size: 13px;
+                padding: 5px 9px;
+                border-radius: 14px;
+            }
+
+            .tab + .tab {
+                margin-left: 4px;
+            }
+
+            .search {
+                display: none;
+            }
+
+            .btn {
+                font-size: 13px;
+                padding: 5px 9px;
+                border-radius: 13px;
+            }
+
+            .grid {
+                grid-gap: 6px;
+                gap: 6px;
+            }
+
+            .card-title {
+                font-size: 12px;
+            }
+
+            .card-sub {
+                display: none;
+            }
+
+            .badge, .fb-logo {
+                font-size: 10px;
+            }
+
+            .fb-title {
+                font-size: 12px;
+            }
+
+            .pager {
+                height: 36px;
+            }
+
+            .page-info, .ep-pager-info {
+                font-size: 12px;
+            }
+
+            .overlay {
+                padding: 8px;
+            }
+
+            .overlay-head {
+                height: 40px;
+                margin-bottom: 8px;
+            }
+
+            .ep-title {
+                font-size: 15px;
+            }
+
+            .ep-sub {
+                display: none;
+            }
+
+            .ep-grid {
+                grid-gap: 6px;
+                gap: 6px;
+            }
+
+            .ep-btn {
+                font-size: 12px;
+                border-radius: 6px;
+            }
+
+            .status {
+                min-width: 200px;
+                padding: 14px 16px;
+            }
+
+            .status-text {
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="bg-glow bg-glow-a"></div>
+<div class="bg-glow bg-glow-b"></div>
+<div id="app">
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-logo"><span class="brand-play"></span></div>
+            <div class="brand-name">爱奇艺</div>
+            <div class="brand-tv">TV</div>
+        </div>
+        <nav class="tabs" id="tabs"></nav>
+        <div class="search">
+            <input id="search-input" type="text" placeholder="搜索剧集 / 电影 / 综艺" autocomplete="off">
+            <button id="search-btn" class="btn primary" type="button">搜索</button>
+        </div>
+        <a class="btn ghost" href="https://www.iqiyi.com/">原网页 ↗</a>
+    </header>
+    <main class="grid" id="grid"></main>
+    <footer class="pager">
+        <button id="prev-btn" class="btn" type="button">‹ 上一页</button>
+        <div class="page-info" id="page-info"></div>
+        <button id="next-btn" class="btn" type="button">下一页 ›</button>
+    </footer>
+</div>
+
+<div class="status no-retry" id="status">
+    <div class="status-text" id="status-text"></div>
+    <button id="status-retry" class="btn primary status-retry" type="button">重试</button>
+</div>
+
+<div class="overlay hidden" id="episode-overlay">
+    <div class="overlay-head">
+        <button id="ep-back" class="btn" type="button">‹ 返回</button>
+        <div class="ep-title-wrap">
+            <div class="ep-title" id="ep-title"></div>
+            <div class="ep-sub" id="ep-sub"></div>
+        </div>
+        <div class="ep-pager">
+            <button id="ep-prev" class="btn" type="button">‹ 上页</button>
+            <span class="ep-pager-info" id="ep-page-info"></span>
+            <button id="ep-next" class="btn" type="button">下页 ›</button>
+        </div>
+    </div>
+    <div class="ep-grid" id="ep-grid"></div>
+</div>
+
+<script src="iqiyi.js"></script>
+</body>
+</html>

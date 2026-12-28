@@ -19,29 +19,22 @@
 
 ---
 
-## 实拍预览
+## 界面预览
 
 <div align="center">
 <table>
   <tr>
-    <td align="center"><b>首页 · 遥控器友好布局</b><br><img src="docs/screenshots/01-home.jpg" width="430"></td>
-    <td align="center"><b>爱奇艺 · 弹幕播放</b><br><img src="docs/screenshots/02-danmaku-iqiyi.jpg" width="430"></td>
+    <td align="center"><b>首页 · TV 影视专区与常用网站</b><br><img src="docs/screenshots/01-home.jpg" width="430"></td>
+    <td align="center"><b>爱奇艺 TV 版 · 频道推荐</b><br><img src="docs/screenshots/02-iqiyi-home.jpg" width="430"></td>
   </tr>
   <tr>
-    <td align="center"><b>爱奇艺 · 剧集播放与弹幕</b><br><img src="docs/screenshots/03-iqiyi-video.jpg" width="430"></td>
-    <td align="center"><b>哔哩哔哩 · 首页适配</b><br><img src="docs/screenshots/04-bilibili-home.jpg" width="430"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>爱奇艺 · 选集与播放控制</b><br><img src="docs/screenshots/05-iqiyi-player.jpg" width="430"></td>
-    <td align="center"><b>标签页长按菜单 · 关闭 / 新建 / 移动</b><br><img src="docs/screenshots/06-tab-menu.jpg" width="430"></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><b>哔哩哔哩 · 完整网页功能（登录弹窗等）</b><br><img src="docs/screenshots/07-bilibili-login.jpg" width="430"></td>
+    <td align="center"><b>爱奇艺 TV 版 · 搜索</b><br><img src="docs/screenshots/03-iqiyi-search.jpg" width="430"></td>
+    <td align="center"><b>爱奇艺 TV 版 · 选集弹层</b><br><img src="docs/screenshots/04-iqiyi-episodes.jpg" width="430"></td>
   </tr>
 </table>
 </div>
 
-> 以上均为电视实拍：从首页一点直达视频网站，弹幕、选集、倍速、标签页管理等完整网页功能在电视上均可正常使用。
+> 以上界面截图基于当前版本 APK 内置页面按 1920×1080 电视分辨率渲染：首页采用深色 TV 风格，内置爱奇艺 TV 简化版与常用网站入口，推荐、搜索与选集数据均来自站点实时接口。
 
 ---
 
@@ -58,14 +51,15 @@
 
 ### 国内视频网站适配
 
-- **首页预置八大站点**：哔哩哔哩、爱奇艺、腾讯视频、优酷、芒果 TV、央视频、西瓜视频、豆瓣电影，打开即用。
+- **首页 TV 影视专区**：深色大屏风格，内置爱奇艺 TV 简化版入口，频道推荐、搜索与选集均可用方向键直接操作。
+- **常用网站直达**：首页预置哔哩哔哩、爱奇艺、腾讯视频、优酷、芒果 TV、央视频、西瓜视频、豆瓣电影八个书签入口，可自行编辑。
 - **播放策略智能选择**：爱奇艺、腾讯视频、优酷、芒果 TV 默认使用站点自带播放器（兼容 MSE / DRM）；其余站点使用内置播放器，在电视上以独立 Surface 层播放，减轻 CPU 负担。
 - **内置播放器**：基于 Media3 / ExoPlayer，支持 HLS、DASH 与本地文件，可调节画质、音轨、字幕与倍速，支持画中画，并可把视频保存到本地。
 - **视频页方向键优化**：在视频播放页精确处理方向键，避免连点失效，返回键可正确切回光标模式。
 
 ### 完整浏览器能力
 
-- **多标签页**：支持后台保活与状态恢复；长按标签可关闭、在右侧新建、左右移动（见实拍图）。
+- **多标签页**：支持后台保活与状态恢复；长按标签可关闭、在右侧新建、左右移动。
 - **书签与历史**：书签文件夹管理、Chrome/Firefox/Edge 书签导入导出；历史记录按访问时间搜索与清理。
 - **下载管理**：独立进程运行，切换标签或退出浏览器不停下载；支持断点续传、自定义下载目录。
 - **广告拦截**：内置可配置的规则过滤，支持自定义规则源，按站点开关。

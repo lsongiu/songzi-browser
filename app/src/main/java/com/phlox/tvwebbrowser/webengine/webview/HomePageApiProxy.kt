@@ -29,7 +29,7 @@ object HomePageApiProxy {
 
     private val ALLOWED_HOSTS = listOf(
         "api.bilibili.com",
-        "v.qq.com", "node.video.qq.com", "pbaccess.video.qq.com",
+        "v.qq.com", "node.video.qq.com", "pbaccess.video.qq.com", "vd6.l.qq.com",
         "movie.douban.com", "m.douban.com",
         "pcweb.api.mgtv.com", "dc.bz.mgtv.com", "mobileso.bz.mgtv.com", "mobile.api.mgtv.com",
         "search.youku.com", "m.youku.com", "v.youku.com", "www.youku.com",
@@ -42,7 +42,15 @@ object HomePageApiProxy {
     fun handle(request: WebResourceRequest): WebResourceResponse? {
         val uri = request.url
         val target = uri.getQueryParameter("u")?.trim().orEmpty()
-        if (target.isEmpty()) return error(400, "missing u")
+        val cookieDomain = uri.getQueryParameter("ck")?.trim()?.lowercase().orEmpty()
+        if (target.isEmpty()) {
+            if (cookieDomain.isNotEmpty()) {
+                val referer = request.requestHeaders?.get("Referer")?.lowercase().orEmpty()
+                if (!isLocalHomeReferer(referer)) return error(403, "cookie host not allowed")
+                return cookieResponse(cookieDomain)
+            }
+            return error(400, "missing u")
+        }
         val parsed = try {
             URL(target)
         } catch (e: Exception) {
@@ -137,6 +145,26 @@ object HomePageApiProxy {
         }
     }
 
+    private fun cookieResponse(domain: String): WebResourceResponse {
+        if (domain != "v.qq.com") return error(403, "cookie host not allowed: $domain")
+        val cookies = runCatching {
+            CookieManager.getInstance().getCookie("https://$domain/")
+        }.getOrNull().orEmpty()
+        val body = "{\"cookies\":" + org.json.JSONObject.quote(cookies) + "}"
+        val headers = HashMap<String, String>()
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        headers["Access-Control-Allow-Origin"] = "*"
+        headers["Cache-Control"] = "no-store"
+        return WebResourceResponse(
+            "application/json",
+            "utf-8",
+            200,
+            "OK",
+            headers,
+            ByteArrayInputStream(body.toByteArray(Charsets.UTF_8))
+        )
+    }
+
     private fun bilibiliCookie(): String {
         bilibiliCookie?.let { return it }
         synchronized(this) {
@@ -166,6 +194,12 @@ object HomePageApiProxy {
             }
         }
         return ""
+    }
+
+    private fun isLocalHomeReferer(referer: String): Boolean {
+        if (referer.isEmpty()) return false
+        val home = com.phlox.tvwebbrowser.Config.HOME_PAGE_URL.lowercase()
+        return referer.startsWith(home) || referer == home.removeSuffix("/")
     }
 
     private fun isAllowedHost(host: String): Boolean {

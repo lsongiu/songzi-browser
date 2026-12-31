@@ -14,8 +14,8 @@ android {
 
     defaultConfig {
         applicationId = "com.liusong.tvbrowser"
-        versionCode = 93
-        versionName = "3.1.5"
+        versionCode = 94
+        versionName = "3.1.6"
     }
 
     signingConfigs {

@@ -375,7 +375,13 @@ class BrowserController : ActiveModel() {
             currentTab.value = null
         }
         when {
-            tabsStates.size == 1 -> openInNewTab(config.homePage, 0, navigateImmediately = true)
+            tabsStates.size == 1 -> {
+                //the engine of the old tab is destroyed before the new tab creates its own WebView:
+                //two WebViews sharing the process do not overlap while one of them is destroyed
+                onCloseTab(tab)
+                openInNewTab(config.homePage, 0, navigateImmediately = true)
+                return
+            }
 
             !wasCurrent -> {}
 

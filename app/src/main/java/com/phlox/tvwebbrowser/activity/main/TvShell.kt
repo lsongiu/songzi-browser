@@ -125,6 +125,9 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         vb.progressBar.startAnimation(anim)
     }
 
+    /** Whether the bar and its page previews are on screen (decides if a late thumbnail may show) */
+    private var menuOverlayShown = false
+
     private val displayThumbnailRunnable = object : Runnable {
         var tabState: BrowserTab? = null
         override fun run() {
@@ -336,6 +339,17 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
     /** The engine of the shown tab, if it has one yet (back from the picture-in-picture window to a new activity) */
     private val currentEngine get() = controller.currentTab.value?.takeIf { it.isWebEngineCreated }?.webEngine
 
+    override fun playPageVideo(url: String, title: String?, hls: Boolean) {
+        val video = PageVideo(
+            url = url,
+            kind = if (hls) PageVideo.Kind.HLS else PageVideo.Kind.FILE,
+            title = title,
+            pageUrl = "https://v.qq.com/",
+            userAgent = currentEngine?.userAgentString
+        )
+        openBuiltInPlayer(video, 0.0, pageMedia = false, title = title)
+    }
+
     /**
      * Plays the [video] in the built-in player from [startPosition] seconds: the bar closes and the page pauses its
      * media (the player plays it instead). A page in fullscreen stays so under the player: [pageMedia] (the video the
@@ -343,12 +357,13 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
      * page gets the video back if it does not start. The first few times a toast tells what the player is for, once
      * the video shows ([PlayerScreenView.Callback.onFirstFrame]).
      */
-    private fun openBuiltInPlayer(video: PageVideo, startPosition: Double, pageMedia: Boolean, auto: Boolean = false) {
+    private fun openBuiltInPlayer(video: PageVideo, startPosition: Double, pageMedia: Boolean, auto: Boolean = false,
+                                  title: String? = null) {
         //one video at a time: it ends the picture-in-picture window
         PictureInPicturePlayback.end()
         coverPageWithPlayer()
         val state = controller.currentTabState.value
-        vb.vPlayerScreen.show(video, startPosition, pageMedia, auto, title = state.title, site = state.host)
+        vb.vPlayerScreen.show(video, startPosition, pageMedia, auto, title = title ?: state.title, site = state.host)
     }
 
     /** The bar closes and the page pauses its media before the player shows */
@@ -1540,6 +1555,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
      * instead of giving the focus to the address
      */
     private fun showMenuOverlay(onShown: (() -> Unit)? = null) {
+        menuOverlayShown = true
         //the bar shows a picture of the page: its search ends
         findInPage.close()
         vb.ivMiniatures.visibility = View.VISIBLE
@@ -1577,11 +1593,14 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
     }
 
     private suspend fun displayThumbnail(currentTab: BrowserTab?) {
+        //a thumbnail that arrives after the bar is closed must not put the preview over the page
+        if (!menuOverlayShown) return
         if (currentTab != null) {
             if (tabByTitleIndex(vb.vTabs.current) != currentTab) return
             vb.llMiniaturePlaceholder.visibility = View.INVISIBLE
             vb.ivMiniatures.visibility = View.VISIBLE
             val thumbnail = controller.loadThumbnail(currentTab)
+            if (!menuOverlayShown) return
             if (thumbnail != null) {
                 vb.ivMiniatures.setImageBitmap(thumbnail)
             } else {
@@ -1595,9 +1614,14 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
     }
 
     private fun hideMenuOverlay() {
-        if (vb.rlActionBar.visibility == View.INVISIBLE) {
+        val previewShown = vb.ivMiniatures.visibility != View.INVISIBLE ||
+                vb.flWebViewContainer.visibility != View.VISIBLE
+        if (vb.rlActionBar.visibility == View.INVISIBLE && !previewShown) {
+            menuOverlayShown = false
             return
         }
+        menuOverlayShown = false
+        uiHandler.removeCallbacks(displayThumbnailRunnable)
         //the suggestions go with the editing at once, not when the bar is gone
         vb.vActionBar.cancelEditing()
         vb.vSitePanel.hide()
@@ -1630,9 +1654,12 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
                 .setDuration(300)
                 .setInterpolator(DecelerateInterpolator())
                 .withEndAction {
+                    vb.llMiniaturePlaceholder.visibility = View.INVISIBLE
                     vb.ivMiniatures.visibility = View.INVISIBLE
                     vb.rlActionBar.visibility = View.INVISIBLE
                     vb.ivMiniatures.setImageResource(0)
+                    menuOverlayShown = false
+                    uiHandler.removeCallbacks(displayThumbnailRunnable)
                     returnToCurrentTab()
                     vb.flWebViewContainer.visibility = View.VISIBLE
                     if (findInPage.isOpen) vb.vFindBar.focusField() else focusPage()

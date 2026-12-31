@@ -92,7 +92,26 @@ class AndroidJSInterface(private val webEngine: WebViewWebEngine) {
         callback.getActivity().runOnUiThread { callback.markBookmarkRecommendationAsUseful(bookmarkOrder) }
     }
 
+    @JavascriptInterface
+    fun playVideo(url: String?, title: String?, kind: String?) {
+        if (!isLocalTvPage()) return
+        val cleanUrl = url?.trim().orEmpty()
+        if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) return
+        val callback = webEngine.callback ?: return
+        val hls = kind == "hls" || cleanUrl.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+        val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() }
+        callback.getActivity().runOnUiThread {
+            callback.onPlayVideoRequested(cleanUrl, cleanTitle, hls)
+        }
+    }
+
     private fun isHomePage(): Boolean {
         return webEngine.tab.url == Config.HOME_PAGE_URL || webEngine.tab.url == Config.HOME_URL_ALIAS
+    }
+
+    private fun isLocalTvPage(): Boolean {
+        val url = webEngine.tab.url ?: return false
+        val homeBase = Config.HOME_PAGE_URL.removeSuffix("/")
+        return url.startsWith(Config.HOME_PAGE_URL) || url == homeBase || url == Config.HOME_URL_ALIAS
     }
 }

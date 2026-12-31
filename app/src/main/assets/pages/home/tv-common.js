@@ -654,7 +654,9 @@
             return {
                 title: ep.title || ('第' + (index + 1) + '集'),
                 sub: ep.sub || '',
-                playUrl: ep.playUrl || ''
+                playUrl: ep.playUrl || '',
+                vid: ep.vid || '',
+                cid: ep.cid || ''
             };
         }
 
@@ -688,6 +690,22 @@
                     btn.textContent = ep.title;
                     btn.title = ep.sub ? ep.title + ' - ' + ep.sub : ep.title;
                     btn.addEventListener('click', function () {
+                        if (config.onEpisodeClick) {
+                            var result = config.onEpisodeClick(ep, pageApi);
+                            if (result === false) return;
+                            if (typeof result === 'string' && result) {
+                                play(result);
+                                return;
+                            }
+                            if (result && typeof result.then === 'function') {
+                                result.then(function (url) {
+                                    if (typeof url === 'string' && url) play(url);
+                                }, function () {
+                                    showStatus('播放失败，请重试', true, false);
+                                });
+                                return;
+                            }
+                        }
                         play(ep.playUrl);
                     });
                     el.epGrid.appendChild(btn);
@@ -726,7 +744,7 @@
                 var list = [];
                 for (var i = 0; i < raw.length; i++) {
                     var ep = normalizeEpisode(raw[i], i);
-                    if (ep && ep.playUrl) list.push(ep);
+                    if (ep && (ep.playUrl || ep.vid)) list.push(ep);
                 }
                 if (!list.length && result.fallbackPlayUrl) {
                     closeEpisodes(false);

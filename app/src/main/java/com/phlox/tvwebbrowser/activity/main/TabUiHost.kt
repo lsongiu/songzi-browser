@@ -89,6 +89,8 @@ class TabUiHost(
         /** The engine shows or hides its fullscreen view (the system bars are already handled) */
         fun onFullscreenChanged(fullscreen: Boolean)
         fun onPageScrolled(scrollY: Int, dy: Int)
+        /** A local TV page asks to play [url] in the built-in player; [hls] when it is an HLS playlist */
+        fun playPageVideo(url: String, title: String?, hls: Boolean) {}
     }
 
     private val config = AppContext.provideConfig()
@@ -141,6 +143,10 @@ class TabUiHost(
 
     override fun initiateVoiceSearch() {
         screen.startVoiceSearch()
+    }
+
+    override fun onPlayVideoRequested(url: String, title: String?, hls: Boolean) {
+        screen.playPageVideo(url, title, hls)
     }
 
     override fun onEditHomePageBookmarkSelected(index: Int) {

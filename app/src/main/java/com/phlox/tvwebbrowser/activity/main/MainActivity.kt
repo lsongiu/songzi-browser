@@ -604,6 +604,9 @@ open class MainActivity : AppCompatActivity(), BrowserShell.Host {
         }
 
         override fun onPageScrolled(scrollY: Int, dy: Int) = shell.onPageScrolled(scrollY, dy)
+
+        override fun playPageVideo(url: String, title: String?, hls: Boolean) =
+            shell.playPageVideo(url, title, hls)
     }
 
     private fun openInNewTabAfterCurrent(url: String) {

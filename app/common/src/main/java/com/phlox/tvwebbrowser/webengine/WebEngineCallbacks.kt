@@ -71,6 +71,8 @@ interface EngineUiHost {
     fun onOpenInExternalAppRequested(url: String)
     fun initiateVoiceSearch()
     fun onEditHomePageBookmarkSelected(index: Int)
+    /** A local TV page asks to play [url] in the built-in player; [hls] when it is an HLS playlist */
+    fun onPlayVideoRequested(url: String, title: String?, hls: Boolean) {}
     fun onPrepareForFullscreen()
     fun onExitFullscreen()
 
